@@ -117,14 +117,16 @@ function road() {
 }
 // The further down the page, the nearer the ground. Where there's reading to be done, the line at the foot keeps out of it,
 // and it does that sooner when all it has to say is where the owl is. That goes for the words at the top as well, when
-// they're so big or the screen's so low that they come down to it. After the last word it's back, and it's the way up.
+// they're so big or the screen's so low that they come down to it. Once the last floor's past the middle of the screen
+// there's no line at all. After the last word it's back, and it's the way up.
 function climb() {
   const board = $('board'), names = board.querySelector('.felt').getBoundingClientRect(), ends = wings[1].top + plans.down.tall * p - scrollY
-  const reading = ends < innerHeight / 2 || (board.open && names.top < innerHeight - 60 && names.bottom > innerHeight - 20), last = scrollY + innerHeight > root.scrollHeight - 90
+  const past = ends < innerHeight / 2, reading = past || (board.open && names.top < innerHeight - 60 && names.bottom > innerHeight - 20), last = scrollY + innerHeight > root.scrollHeight - 90
   sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon)
   root.classList.toggle('away', scrollY > 40)
   const under = !big && $('words').lastElementChild.getBoundingClientRect().bottom > $('foot').getBoundingClientRect().bottom - 38
   root.classList.toggle('deep', !last && (reading || under || (!chasing && ends < innerHeight - 50)))
+  root.classList.toggle('past', !last && past)
   if (reading && performance.now() - passed > 700) caption.rest()
   scrolled = performance.now(); skyDue = 0; wake()
 }
@@ -138,8 +140,8 @@ function rise() {
 // ---------------------------------------------------------------- the lights
 
 const ears = makeEars($('sound'))
-const caption = makeCaption({ box: $('caption'), live: $('live'), button: $('open'), idle })
-let touched = false, held = null, guest = null, party = false, owed = false, truce = -1e9, passed = -1e9, waiting = null
+const caption = makeCaption({ box: $('caption'), live: $('live'), button: $('open'), idle, still: () => still.matches })
+let touched = false, held = null, guest = null, sent = false, party = false, owed = false, truce = -1e9, passed = -1e9, waiting = null
 let lately = 0, chasing = false      // the last floor you were on, and whether you've been all the way down and are after the ones he's put out
 // On a phone, this far down the screen is as low as a floor can be without the words getting in front of it.
 const sill = () => $('foot').getBoundingClientRect().bottom - 102
@@ -177,6 +179,7 @@ function pass(c, order = 0) {
   }
   // The words keep off a floor while there's a finger on it.
   const line = about(c)
+  if (c === guest) Object.assign(line, { stay: true, hint: `you can put the rest on. run your ${$('with').textContent} along a floor.` })
   if (!view && pressed() && base(c.row) > sill() + 1) waiting = line; else { waiting = null; caption.ask(line) }
   if (fresh && !party && cells.every(q => q.on)) everything()
   wake()
@@ -213,13 +216,18 @@ const spot = (w, e) => ({ x: (e.clientX - shift) / p - bx, y: (e.clientY + scrol
 const onScreen = e => ({ clientX: e.clientX, clientY: e.clientY })
 const slack = e => e.pointerType === 'mouse' ? 1 : 22
 const pressed = () => [...fingers.values()].some(f => !f.mouse)
-// That floor's done, so the next dark one comes to where the finger is. The page never rolls back up.
-function bringUp(row) {
-  const next = rows[row.index + 1]
-  if (view || still.matches || !next || !row.list.every(c => c.on) || next.list.every(c => c.on)) return
+// That floor's done, so the next dark one comes to where the finger is, but not until every finger's been up for a bit,
+// and not if they've done anything else by then. The page never rolls back up.
+let done = null, rest = 0
+function bringUp() {
+  const row = done, next = rows[row.index + 1]
+  done = null
+  if (view || still.matches || file.who || party || across.over || performance.now() - scrolled < 300 || !next || !row.list.every(c => c.on) || next.list.every(c => c.on)) return
   const by = base(next) - sill()
   if (by > 0) scrollTo({ top: scrollY + by, behavior: 'smooth' })
 }
+for (const e of ['touchend', 'touchcancel']) addEventListener(e, e => { if (done && !e.touches.length) { clearTimeout(rest); rest = later(bringUp, 700) } }, { capture: true, passive: true })
+for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => { done = null; clearTimeout(rest) }, { capture: true, passive: true })
 function look(e) { gaze.x = (e.clientX - shift) / p; gaze.y = (e.clientY + scrollY) / p; gaze.at = performance.now(); wake() }
 
 // Somebody who taps twice has a second tap for whatever's just got there, or just come out from under it. It's not for that.
@@ -304,7 +312,8 @@ for (const w of wings) {
     handled = now
     tapped = tap && wasTap(f, e) ? f.c : null
     if (waiting) { caption.ask(waiting); waiting = null }
-    if (tap && f.far && f.c && !f.mouse) bringUp(f.c.row)
+    caption.lifted()
+    if (tap && f.far && f.c && !f.mouse) done = f.c.row
     f.far = true
   }
   w.el.addEventListener('pointerup', e => lift(e, true))
@@ -328,7 +337,7 @@ for (const w of wings) {
     Object.assign(gaze, { at: performance.now(), x: bx + to.x + to.w / 2, y: to.row.wing.top / p + to.row.y + 14 })
     pass(to)
   })
-  w.el.addEventListener('focusin', e => { if (!touched && e.target.matches('[data-id]:focus-visible')) caption.say({ text: 'the arrow keys put the lights on. enter opens a file.' }) })
+  w.el.addEventListener('focusin', e => { if ((!touched || sent) && e.target.matches('[data-id]:focus-visible')) { sent = false; caption.say({ text: 'the arrow keys put the lights on. enter opens a file.' }) } })
 }
 // Only one window at a time can be tabbed to: the last one you were at.
 function stand(c) { for (const q of cells) q.button.tabIndex = q === c ? 0 : -1 }
@@ -398,18 +407,21 @@ function bring(c, now) {
   const { wing, y, tall } = c.row, top = view ? wing.top + (y + tall / 2) * p - innerHeight / 2 : wing.top + (y - SLAB - 2) * p
   scrollTo({ top: Math.max(0, top), behavior: now ? 'instant' : calmly() })
 }
-// This much of the screen's above the middle of a floor.
-const face = (row, part, behavior) => scrollTo({ top: Math.max(0, row.wing.top + (row.y + row.tall / 2) * p - innerHeight * part), behavior })
+// This much of the screen's above the middle of a floor, but there's always some of the building left in the lower half.
+const face = (row, part, behavior) => scrollTo({ top: Math.max(0, Math.min(row.wing.top + (row.y + row.tall / 2) * p - innerHeight * part, wings[1].top + plans.down.tall * p - innerHeight * 0.6)), behavior })
 // Somebody's been sent to a window. It's dark when they get there. Everybody looks round at it, and its light comes on.
+// What it says about them stays for as long as nobody's done anything, and for the first minute the owl leaves them alone.
+let stood = 0
+function show(row) { face(row, 0.42, 'instant'); stood = scrollY }
 function arrive(c) {
-  guest = c; touched = true; stand(c); face(c.row, 0.42, 'instant')
+  guest = c; touched = sent = true; stand(c); show(c.row)
   history.replaceState({ sent: true }, '')
   later(() => { if (guest === c) { Object.assign(gaze, { x: bx + c.x + c.w / 2, y: c.row.wing.top / p + c.row.y + 20, at: performance.now() + 3000 }); wake() } }, 450)
   later(() => pass(c), 900)
-  // For as long as nobody's touched anything, the owl leaves it on. Twenty seconds, anyway.
-  later(() => { if (guest === c && !file.who) caption.say({ text: `you can put the rest on. run your ${$('with').textContent} along a floor.` }) }, 7000)
-  later(() => { if (guest === c) guest = null }, 20000)
-  for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => { guest = null }, { capture: true, passive: true, once: true })
+  const leave = () => { guest = null }
+  later(leave, 60000)
+  for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => { leave(); caption.free() }, { capture: true, passive: true, once: true })
+  addEventListener('scroll', () => { if (Math.abs(scrollY - stood) > 24) { leave(); caption.free() } }, { passive: true })
 }
 addEventListener('popstate', () => { const next = after; going = 0; after = null; route(); next?.() })
 addEventListener('hashchange', route)
@@ -600,17 +612,20 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) $('with').textCont
 $('board').open = false
 keepStill(still.matches); still.addEventListener?.('change', () => { keepStill(still.matches); wake() })
 for (const c of cells) c.near = performance.now()
-rove(Date.now()); lay(); caption.idle(); setInterval(() => caption.idle(), 1000)
+rove(Date.now()); lay()
 addEventListener('scroll', () => { if (!across.moved()) climb() }, { passive: true })
 if ('ResizeObserver' in window) { const moved = new ResizeObserver(() => { if (across.busy) return; tops(); climb(); requestAnimationFrame(() => { road(); caption.fit() }) }); moved.observe($('words')); moved.observe($('lobby')) }
 // A phone's address bar comes and goes. That isn't a new size.
 const measure = () => `${root.clientWidth} ${layout()} ${big ? innerHeight : ''}`
 let last = measure()
 addEventListener('resize', () => { if (measure() !== last) { across.come(true); lay(); last = measure(); if (held) bring(held, true) } else across.settle() })
-document.fonts?.ready.then(() => { lay(); caption.fit(); if (held) bring(held, true); else if (guest) face(guest.row, 0.42, 'instant') })
+document.fonts?.ready.then(() => { lay(); caption.fit(); if (held) bring(held, true); else if (guest) show(guest.row) })
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; wake(); if (Date.now() - asked > HALF_HOUR) count() })
 setInterval(count, HALF_HOUR)
 if (hashed()) arrive(hashed())
+// There's nothing at the foot of the screen before somebody's joke.
+const hum = () => { if (!guest || caption.who) caption.idle() }
+hum(); setInterval(hum, 1000)
 later(nudge, 5000)
 await count()
 
