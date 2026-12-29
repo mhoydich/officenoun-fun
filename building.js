@@ -479,7 +479,7 @@ const near = (wing, y, tall) => { if (wing === wings[0] ? across.busy : across.o
 function frame(now) {
   raf = 0
   const clock = Date.now(), beat = beatAt(now)
-  let busy = beat >= 0, walking = false
+  let busy = beat >= 0, walking = false, blinking = false
   rove(clock)
   for (const row of rows) {
     if (!near(row.wing, row.y - SLAB, row.tall + SLAB * 2)) continue
@@ -488,7 +488,8 @@ function frame(now) {
     for (const c of row.list) {
       eyes(c, now)
       const ms = now - c.since, end = c.coins ? landing(c.coins.pieces.length) + 220 : 0
-      if ((c.on && ms < Math.max(760, end)) || (!c.on && now - c.off < 200) || now - c.ping < 330 || c.lid) busy = true
+      if ((c.on && ms < Math.max(760, end)) || (!c.on && now - c.off < 200) || now - c.ping < 330) busy = true
+      if (c.lid) blinking = true
       const looks = c.gx * 16 + (c.gy + 1) * 4 + c.lid, swings = c.on && c.room.kind === 'bulb' ? swing(ms) : 0, lands = c.on && ms < end ? Math.floor(now) : 0
       key = (Math.imul(key, 31) + Math.round(level(c, now) * 60) * 64 + looks + swings * 4096 + lands * 65536) | 0
     }
@@ -504,7 +505,7 @@ function frame(now) {
   if (across.moving) { rise(); busy = true }
   if (now > skyDue) { skyDue = now + 90; sky.draw(clock, still.matches) }
   if (busy || now - gaze.at < 200) raf = requestAnimationFrame(frame)
-  else { clearTimeout(nap); nap = later(wake, walking ? 34 : 90) }
+  else { clearTimeout(nap); nap = later(wake, walking || blinking ? 34 : 90) }
 }
 // The sign, the red light on the mast, the clock in the lobby, and whether he's at his desk.
 function fittings(now, beat) {
