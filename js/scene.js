@@ -47,12 +47,12 @@ const picture = (c, key, make) => { if (!c.seen.has(key)) c.seen.set(key, make()
 export function lit(c, sway = 0) { return picture(c, sway, () => litRoom(c.room, c.head, sway)) }
 
 export function change(c, cents) {
-  const room = c.w > 100 ? c.w - c.room.nx - 42 : c.w - (c.w < 40 ? 10 : 16)
-  c.coins = cents > 0 ? layOut(cents, room) : null
+  const suite = c.w > 100, room = suite ? c.w - c.room.nx - 42 : c.w - (c.w < 40 ? 10 : 16)
+  c.coins = cents > 0 ? layOut(cents, room, suite ? room : c.w - 3) : null
   c.seen.delete('desk')
 }
 // Coins go on the other side of the desk from the lamp.
-function pocket(c) {
+export function pocket(c) {
   const { right, w, desk } = c.room, wide = c.coins.wide
   const x = c.w > 100 ? Math.round(c.room.nx + 38) : right ? 2 : w - wide - 2
   return [Math.max(1, x), desk + 1]

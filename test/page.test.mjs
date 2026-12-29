@@ -4,10 +4,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { centsOf, change, together } from '../js/money.js'
+import { basement, tower } from '../js/plan.js'
+import * as scene from '../js/scene.js'
 import { cash, clock, counted, day, inIt, joke, onDesk, promise, read, readAt, sending, subtitle, wentOut } from '../js/words.js'
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
-const { staff } = json('../data/staff.json'), now = json('../data/now.json')
+const { staff, floors } = json('../data/staff.json'), now = json('../data/now.json')
 const find = id => staff.find(c => c.id === id)
 const at = Date.parse('2026-12-29T09:20:00Z'), before = Date.parse('2026-12-26T05:50:00Z')
 
@@ -25,6 +27,22 @@ test('the tin has exactly what the desks add up to', () => {
   assert.equal(together(desks, now.solUsd), pieces.reduce((sum, p) => sum + p.v * p.n, 0))
   // Three desks with 0.4 of a cent have nothing on them, so there's nothing in the tin either.
   assert.equal(together([0.004, 0.004, 0.004], 1), 0)
+})
+
+test('nobody has more change than fits in their window, however much there is of it', () => {
+  let counted = 0
+  for (const row of [...tower(floors).rows, ...basement(floors).rows]) for (const spot of row.spots) {
+    const c = scene.cell(spot, row, find(spot.id)), held = now.coins[spot.id], own = held ? centsOf(held.sol, now.solUsd) : 0
+    for (const cents of [own, 1, 94, 2499, 28894, 98894, 412394, 1288894]) {
+      scene.change(c, cents)
+      if (!cents) { assert.equal(c.coins, null); continue }
+      const [x] = scene.pocket(c), { pieces } = c.coins
+      assert.equal(pieces.reduce((sum, p) => sum + p.v * (p.thud ? 10 : 1), 0), cents, `${c.id}, ${cents}`)
+      for (const p of pieces) assert.ok(x + p.x >= 0 && x + p.x + p.w <= c.w, `${c.id}, ${cents}: a ${p.v} at ${x + p.x}, and the window's ${c.w} wide`)
+      counted++
+    }
+  }
+  assert.ok(counted > 400)
 })
 
 test('a file never says we hold some of a coin that has all left', () => {
