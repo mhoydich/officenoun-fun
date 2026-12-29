@@ -72,32 +72,39 @@ function pick(name) {
 }
 const PANE = 5     // one pane does for the notes either side of it
 function pane(midi) { if (!panes.has(midi)) panes.set(midi, glass(midi)); return panes.get(midi) }
+// The room it all happens in: not big, a bit dark, with a few hard walls close by.
+const rooms = new Map()
+function echo(rate) {
+  if (!rooms.has(rate)) {
+    const n = Math.floor(rate * 1.1), buf = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: rate })
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch); let held = 0
+      for (let i = 0; i < n; i++) { const t = i / rate, dark = 0.5 * Math.exp(-t * 4) + 0.06; held += (roll() * 2 - 1 - held) * dark; d[i] = held * Math.exp(-t * 6.2) * Math.min(1, t / 0.012) * 0.055 }
+      for (const [t, a] of [[0.011, 0.16], [0.019, 0.12], [0.027, 0.1], [0.041, 0.07]]) d[Math.floor(rate * (t + ch * 0.0023))] += a * (ch ? -1 : 1) * 0.5
+    }
+    rooms.set(rate, buf)
+  }
+  return rooms.get(rate)
+}
 // Makes them ahead of time, one at a time, so nobody waits for one. Call it until it says it's done.
 export function* ready() {
   for (const name of ['on', 'c25', 'c1', 'c10', 'c5', 'deep', 'note', 'sheet', 'off', 'wad', 'thud']) for (let i = 0; i < BOX[name][0]; i++) { pick(name); yield }
   for (const m of [75, 70, 80, 65, 85, 60, 90, 95, 55, 50, 45]) { pane(m); yield }
+  // Nearly every phone and computer runs at one of these two.
+  for (const rate of [48000, 44100]) { echo(rate); yield }
 }
 
 export function makeSound(ctx, { to = ctx.destination, loud = 0.42 } = {}) {
   const ringing = []
   // Everything goes through one small room, then a hand on the volume that never lets it get away.
   const out = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(), hall = ctx.createConvolver(), press = ctx.createDynamicsCompressor(), cap = ctx.createWaveShaper()
-  hall.normalize = false; hall.buffer = room()
+  hall.normalize = false; hall.buffer = echo(ctx.sampleRate)
   out.gain.value = loud; wet.gain.value = 0.5
   press.threshold.value = -13; press.knee.value = 12; press.ratio.value = 7; press.attack.value = 0.004; press.release.value = 0.2
   const curve = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 1.1) / Math.tanh(1.1) * 0.86 }
   cap.curve = curve
   dry.connect(press); wet.connect(hall); hall.connect(press); press.connect(cap); cap.connect(out); out.connect(to)
 
-  function room() {
-    const rate = ctx.sampleRate, n = Math.floor(rate * 1.1), buf = ctx.createBuffer(2, n, rate)
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch); let held = 0
-      for (let i = 0; i < n; i++) { const t = i / rate, dark = 0.5 * Math.exp(-t * 4) + 0.06; held += (roll() * 2 - 1 - held) * dark; d[i] = held * Math.exp(-t * 6.2) * Math.min(1, t / 0.012) * 0.055 }
-      for (const [t, a] of [[0.011, 0.16], [0.019, 0.12], [0.027, 0.1], [0.041, 0.07]]) d[Math.floor(rate * (t + ch * 0.0023))] += a * (ch ? -1 : 1) * 0.5
-    }
-    return buf
-  }
   function play(buf, at, { gain = 1, rate = 1, pan = 0, room = 0.2, tone = 0 }) {
     const s = ctx.createBufferSource(), g = ctx.createGain(); let end = g
     s.buffer = buf; s.playbackRate.value = rate; g.gain.setValueAtTime(gain, at)
