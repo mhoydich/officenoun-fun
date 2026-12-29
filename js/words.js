@@ -82,6 +82,16 @@ const mine = (date, timeZone) => new Intl.DateTimeFormat('en-US', { day: 'numeri
 const ours = date => mine(date) === mine(date, HERE) ? '' : ', el segundo time'
 const priceFrom = (at, priced, kind) => Math.abs(at - priced) > HOUR ? ` the price of ${kind} is from ${readAt(priced)}.` : ''
 export const read = (at, priced, kind) => `read at ${readAt(at)}${ours(at)}.${priceFrom(at, priced, kind)}`
+// Where the ones are that aren't in the tin: OFFICENOUN with its own money, the old ones, and the ones in storage. inside
+// gives what's in one of them, or nothing if it wasn't read. The last line's only there when everybody was, and when they
+// really do come to as many as we say we've made.
+export function andTheRest({ staff, made, storage }, inside) {
+  const of = (...kinds) => staff.filter(c => kinds.includes(c.kind)), pools = of('pool'), desks = of('curve', 'desk'), old = of('old').length
+  const lines = pools.filter(c => inside(c.id)).map(c => `${c.name} keeps its own money: ${cash(inside(c.id).cents)}, up in the corner office.`)
+  if ([...pools, ...desks].every(c => inside(c.id)) && desks.length + pools.length + old + storage === made)
+    lines.push(`${inWords(old)} old ones never had a market, and ${inWords(storage)} more are locked in storage. that's ${made === 100 ? 'the hundred' : `all ${many(made)}`}.`)
+  return lines
+}
 // Everything that's been read, for the tin.
 export function counted(desks) {
   const times = desks.map(held => held.read), prices = new Map(desks.map(held => [held.kind, held.priced]))

@@ -8,7 +8,7 @@ import { change, inside, tidy, together } from '../js/money.js'
 import { ROUND } from '../js/owl.js'
 import { basement, tower } from '../js/plan.js'
 import * as scene from '../js/scene.js'
-import { amount, cash, clock, counted, day, inIt, joke, lastTrade, onDesk, promise, read, readAt, sending, stillDark, subtitle, wall, wentOut } from '../js/words.js'
+import { amount, andTheRest, cash, clock, counted, day, inIt, joke, lastTrade, onDesk, promise, read, readAt, sending, stillDark, subtitle, wall, wentOut } from '../js/words.js'
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const { staff, floors } = json('../data/staff.json'), now = json('../data/now.json')
@@ -34,6 +34,23 @@ test('the tin has exactly what the desks add up to', () => {
   // Three desks with 0.4 of a cent have nothing on them, so there's nothing in the tin either.
   const bit = { solUsd: 1, solUsdRead: now.read, coins: { PING: { sol: 0.004, ...spare } } }
   assert.equal(together(Array(3).fill(inside(bit, 'PING'))), 0)
+})
+
+test('the tin says where the rest of the hundred are, but only when it really comes to that', () => {
+  const list = json('../data/staff.json'), says = (n, more) => andTheRest({ ...list, ...more }, id => inside(n, id))
+  const without = id => { const { [id]: gone, ...coins } = full.coins; assert.ok(gone); return { ...full, coins } }
+  const own = `office noun keeps its own money: ${cash(inside(full, 'OFFICENOUN').cents)}, up in the corner office.`
+  const rest = "thirteen old ones never had a market, and twenty more are locked in storage. that's the hundred."
+  assert.deepEqual(says(full), [own, rest])
+  assert.equal(66 + 1 + 13 + 20, list.made) // the four numbers it gives, the tin's own among them
+  // Somebody hasn't been read, so nobody can say it's all there. If it's OFFICENOUN, nothing's said about its money.
+  for (const id of ['PING', 'OFFICEDESK-BNB']) assert.deepEqual(says(without(id)), [own], id)
+  assert.deepEqual(says({ ...full, ethUsd: undefined }), [own])
+  assert.deepEqual(says(without('OFFICENOUN')), [])
+  // The list says one thing and we say another.
+  for (const more of [{ storage: 19 }, { made: 99 }, { staff: staff.filter(c => c.id !== 'HELLO') }, { staff: [...staff, { ...find('PING') }] }]) assert.deepEqual(says(full, more), [own])
+  // Somebody makes another one, and puts it away.
+  assert.equal(says(full, { made: 101, storage: 21 })[1], "thirteen old ones never had a market, and twenty-one more are locked in storage. that's all 101.")
 })
 
 test('what a coin has in it is worked out at its own price, whichever chain it is on', () => {
