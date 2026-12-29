@@ -55,6 +55,12 @@ export function onDesk(who, held, usd) {
   return [`${held.sol <= 0 ? 'nothing' : cents < 1 ? 'less than a cent' : cash(cents)} on the desk.`, held.sol <= 0 ? '' : `${sol(held.sol)} ${when}.`, note]
 }
 
+// How many windows are still dark, and where to find some of them. The second part's what you press.
+export function stillDark(all, here, floor, owl) {
+  const who = here < all ? (here === 1 ? "one's" : `${inWords(here)} are`) : all === 1 ? "it's" : "they're"
+  return { text: `${inWords(all)} still dark.`, link: `${who} ${floor[0] === 'B' ? 'in the basement' : `on ${floor}`}${owl ? ', with the owl' : ''}.` }
+}
+
 // What's in it. Anybody can make a pool for any coin, and somebody's made OFFICENOUN a second one, so its own
 // pool isn't quite all the money there is.
 export const inIt = (sol, cents, pool) => sol <= 0 ? "nothing. there's no money in it." : cents < 1 ? "less than a cent. that's all the money really in it."

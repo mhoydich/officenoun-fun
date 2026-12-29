@@ -8,7 +8,7 @@ import { centsOf, change, together } from '../js/money.js'
 import { ROUND } from '../js/owl.js'
 import { basement, tower } from '../js/plan.js'
 import * as scene from '../js/scene.js'
-import { cash, clock, counted, day, inIt, joke, onDesk, promise, read, readAt, sending, subtitle, wall, wentOut } from '../js/words.js'
+import { cash, clock, counted, day, inIt, joke, onDesk, promise, read, readAt, sending, stillDark, subtitle, wall, wentOut } from '../js/words.js'
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const { staff, floors } = json('../data/staff.json'), now = json('../data/now.json')
@@ -141,4 +141,13 @@ test('the line about the owl takes you where he is, or where he is about to be',
     seen.add(on.kind)
   }
   for (const kind of ['desk', 'walk', 'look', 'stairs', 'lift']) assert.ok(seen.has(kind), kind)
+})
+
+test('what is still dark is counted, and it says where', () => {
+  const said = (...how) => { const { text, link } = stillDark(...how); return `${text} ${link}` }
+  assert.equal(said(1, 1, '9', false), "one still dark. it's on 9.")
+  assert.equal(said(1, 1, 'B2', true), "one still dark. it's in the basement, with the owl.")
+  assert.equal(said(4, 4, '10', true), "four still dark. they're on 10, with the owl.")
+  assert.equal(said(6, 1, '13', false), "six still dark. one's on 13.")
+  assert.equal(said(23, 5, '2', false), 'twenty-three still dark. five are on 2.')
 })

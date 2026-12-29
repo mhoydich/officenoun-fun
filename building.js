@@ -16,7 +16,7 @@ import { SCORE, ready } from './js/sound.js'
 import { makeEars } from './js/ears.js'
 import { makeFile } from './js/file.js'
 import { makeTin } from './js/tin.js'
-import { cash, counted, floorName, inWords, onDesk, spoken, subtitle, wall } from './js/words.js'
+import { cash, counted, floorName, inWords, onDesk, spoken, stillDark, subtitle, wall } from './js/words.js'
 
 const DAY = 86400000, HALF_HOUR = 1800000
 const $ = id => document.getElementById(id), root = document.documentElement, later = setTimeout
@@ -107,14 +107,15 @@ function lay() {
 }
 // How far down the page each part of the building starts. Opening the board pushes the basement down.
 function tops() { for (const w of wings) w.top = w.canvas.getBoundingClientRect().top + scrollY }
-// The further down the page, the nearer the ground. Where there's reading to be done, the line at the foot keeps out of it.
+// The further down the page, the nearer the ground. Where there's reading to be done, the line at the foot keeps out of it,
+// and it does that sooner when all it has to say is where the owl is.
 function climb() {
-  const board = $('board'), names = board.querySelector('.felt').getBoundingClientRect()
+  const board = $('board'), names = board.querySelector('.felt').getBoundingClientRect(), ends = wings[1].top + plans.down.tall * p - scrollY
+  const reading = ends < innerHeight / 2 || (board.open && names.top < innerHeight - 60 && names.bottom > innerHeight - 20)
   sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon)
   root.classList.toggle('away', scrollY > 40)
-  const deep = wings[1].top + plans.down.tall * p - scrollY < innerHeight * 0.8 || (board.open && names.top < innerHeight - 60 && names.bottom > innerHeight - 20)
-  root.classList.toggle('deep', deep)
-  if (deep && performance.now() - passed > 700) caption.rest()
+  root.classList.toggle('deep', reading || (!chasing && ends < innerHeight - 50))
+  if (reading && performance.now() - passed > 700) caption.rest()
   scrolled = performance.now(); skyDue = 0; wake()
 }
 // From across the street it all looks smaller, so there's more of the ground to see.
@@ -127,8 +128,9 @@ function rise() {
 // ---------------------------------------------------------------- the lights
 
 const ears = makeEars($('sound'))
-const caption = makeCaption({ box: $('caption'), live: $('live'), button: $('open'), idle: () => guard.where(Date.now()) })
+const caption = makeCaption({ box: $('caption'), live: $('live'), button: $('open'), idle })
 let touched = false, held = null, guest = null, party = false, owed = false, truce = -1e9, passed = -1e9, waiting = null
+let lately = 0, chasing = false      // the last floor you were on, and whether you've been all the way down and are after the ones he's put out
 // On a phone, this far down the screen is as low as a floor can be without the words getting in front of it.
 const sill = () => $('foot').getBoundingClientRect().bottom - 102
 const base = row => row.wing.top + (row.y + row.tall) * p - scrollY
@@ -145,8 +147,9 @@ function put(c, on, now = performance.now(), wait = 0) {
 // A finger's gone past somebody. order is how many it's gone past since the last time we looked.
 function pass(c, order = 0) {
   const now = performance.now(), wait = order * 14, fresh = put(c, true, now, wait)
-  touched = true; passed = now
+  touched = true; passed = now; lately = c.row.index
   if (c !== guest) guest = null
+  if (fresh && c !== guest && c.row === cellar) { chasing = true; climb() }
   if (fresh) {
     ears.light(c, true, wait); ears.note(c, false, wait); ears.coins(c, landing, wait)
     if (navigator.vibrate && navigator.userActivation?.hasBeenActive && !still.matches) navigator.vibrate(4)
@@ -166,6 +169,7 @@ function pass(c, order = 0) {
 }
 // Every light in the building. That's worth crossing the street for.
 function everything() {
+  chasing = false
   const words = { text: "that's every light in the building. the owl's on his way up." }
   if (still.matches) { caption.say(words); return }
   // Anybody who's reading a file gets their show when they've put it back.
@@ -202,26 +206,42 @@ function bringUp(row) {
 }
 function look(e) { gaze.x = (e.clientX - shift) / p; gaze.y = (e.clientY + scrollY) / p; gaze.at = performance.now(); wake() }
 
-// The line about the owl's a button, but a wipe that starts on it goes straight through to the building. It has to be a tap.
+// The line at the foot's a button, but a wipe that starts on it goes straight through to the building. It has to be a tap.
 function onLine(e) {
-  const line = $('owl'), r = line.getBoundingClientRect()
+  const line = $('go'), r = line.getBoundingClientRect()
   return r.width > 0 && getComputedStyle(line).visibility === 'visible' && e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10
 }
 addEventListener('pointerdown', e => { hailed = !e.button && !across.busy && onLine(e) }, { capture: true, passive: true })
 addEventListener('click', e => {
   if (!hailed || !e.detail || !onLine(e)) return
   hailed = false; tapped = null
-  e.preventDefault(); e.stopPropagation(); seeOwl()
+  e.preventDefault(); e.stopPropagation(); caption.go?.(true)
 }, true)
-$('owl').addEventListener('click', seeOwl)
-// If he isn't on a floor he's at his desk. Whoever pressed a key is taken there as well as the page.
-function seeOwl(e) {
-  const on = guard.bound(Date.now()), row = rows.find(r => r.floor === on)
-  face(row || downstairs, 0.45, still.matches ? 'instant' : 'smooth')
-  if (!e || e.detail) return
-  if (row) stand(row.list[0])
-  ;(row ? row.list[0].button : $('board').querySelector('summary')).focus({ preventScroll: true })
+$('go').addEventListener('click', () => caption.go?.(false))
+
+// What it says when there's nobody to talk about. Once you've been all the way down it's how many are still dark,
+// because he'll have been round behind you, and which are nearest to where you were.
+function idle() {
+  const clock = Date.now(), dark = chasing ? cells.filter(c => !c.on) : []
+  if (!dark.length || dark.length * 2 > cells.length) return { text: guard.where(clock), way: 'go and see him', go: seeOwl }
+  const off = c => Math.abs(c.row.index - lately), c = dark.reduce((a, b) => off(b) < off(a) ? b : a), him = guard.at(clock)
+  const place = floor => floor[0] === 'B' ? 'B' : floor, same = floor => place(floor) === place(c.row.floor)
+  return {
+    ...stillDark(dark.length, dark.filter(d => same(d.row.floor)).length, c.row.floor, same(him.floor) && (him.kind === 'walk' || him.kind === 'look')),
+    way: 'go there', soon: true,
+    // On a phone it comes to where the finger is, like the next floor down does.
+    go(finger) { if (view) face(c.row, 0.45, calmly()); else scrollTo({ top: scrollY + base(c.row) - sill(), behavior: calmly() }); if (!finger) land(c) },
+  }
 }
+// If he isn't on a floor he's at his desk.
+function seeOwl(finger) {
+  const on = guard.bound(Date.now()), row = rows.find(r => r.floor === on)
+  face(row || downstairs, 0.45, calmly())
+  if (!finger) land(row?.list[0])
+}
+const calmly = () => still.matches ? 'instant' : 'smooth'
+// Whoever pressed a key is taken there as well as the page.
+function land(c) { if (c) stand(c); (c ? c.button : $('board').querySelector('summary')).focus({ preventScroll: true }) }
 
 for (const w of wings) {
   w.el.addEventListener('pointerdown', e => {
@@ -281,7 +301,7 @@ for (const w of wings) {
     if (to === false) return
     e.preventDefault()
     if (!to) return
-    stand(to); to.button.focus({ preventScroll: true }); to.button.scrollIntoView({ block: 'nearest', behavior: still.matches ? 'auto' : 'smooth' })
+    stand(to); to.button.focus({ preventScroll: true }); to.button.scrollIntoView({ block: 'nearest', behavior: calmly() })
     Object.assign(gaze, { at: performance.now(), x: bx + to.x + to.w / 2, y: to.row.wing.top / p + to.row.y + 14 })
     pass(to)
   })
@@ -304,7 +324,7 @@ function next(c, key) {
 const downstairs = { wing: wings[0], y: plans.up.lobby, tall: LOBBY }
 let rattled = -1e9
 door.addEventListener('click', () => { rattled = performance.now(); ears.thud(); caption.say({ text: "it's locked." }); wake() })
-$('read-board').addEventListener('click', () => { $('board').open = true; $('board').scrollIntoView({ block: 'start', behavior: still.matches ? 'auto' : 'smooth' }) })
+$('read-board').addEventListener('click', () => { $('board').open = true; $('board').scrollIntoView({ block: 'start', behavior: calmly() }) })
 // It's a long way back up from the end of the list, so there's a way out down there as well.
 const shut = make('button', { type: 'button', className: 'shut', textContent: 'shut the board' })
 $('board').querySelector('.felt').append(shut)
@@ -326,7 +346,7 @@ const file = makeFile({
     const c = held, from = came, back = c && from && c === from.c; held = came = null
     if (location.hash.length > 1 && !history.state?.sent) { if (history.state?.file) history.back(); else history.replaceState(null, '', location.pathname + location.search) }
     ;(back && from.by || c?.button)?.focus({ preventScroll: true })
-    if (back) scrollTo({ top: from.y, behavior: still.matches ? 'auto' : 'smooth' })
+    if (back) scrollTo({ top: from.y, behavior: calmly() })
     if (owed) { owed = false; later(() => { if (!party && !file.who && cells.every(q => q.on)) everything() }, 500) }
   },
 })
@@ -349,7 +369,7 @@ function route() {
 // Keeps whoever it is in sight, over the top of the paper or beside it.
 function bring(c, now) {
   const { wing, y, tall } = c.row, top = view ? wing.top + (y + tall / 2) * p - innerHeight / 2 : wing.top + (y - SLAB - 2) * p
-  scrollTo({ top: Math.max(0, top), behavior: now || still.matches ? 'instant' : 'smooth' })
+  scrollTo({ top: Math.max(0, top), behavior: now ? 'instant' : calmly() })
 }
 // This much of the screen's above the middle of a floor.
 const face = (row, part, behavior) => scrollTo({ top: Math.max(0, row.wing.top + (row.y + row.tall / 2) * p - innerHeight * part), behavior })
