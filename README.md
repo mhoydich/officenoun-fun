@@ -35,7 +35,7 @@ The tools need Node 24. The two that draw need Python 3 with Pillow and numpy.
 
     node tools/read.mjs
 
-That reads five blockchains and writes `data/now.json`. Nearly everybody's on Solana, where it asks two public readers: PublicNode's, and Solana's own when the first can't answer. The four desks on Robinhood Chain, Base, BNB Chain and Ethereum are read the same way, through PublicNode's readers and three of the chains' own. There's no key, no account and no wallet involved, and it can't buy, sell or sign anything. It takes ten to thirty seconds, and stops by itself after 45. All the chains are read at once, so when one of them's down only its own coins wait.
+That reads five blockchains and writes `data/now.json`. Nearly everybody's on Solana, where it asks two public readers: PublicNode's, and Solana's own when the first can't answer. The four desks on Robinhood Chain, Base, BNB Chain and Ethereum are read the same way, through PublicNode's readers and three of the chains' own. There's no key, no account and no wallet involved, and it can't buy, sell or sign anything. It takes anything up to half a minute, and stops by itself after 45 seconds. All the chains are read at once, so when one of them's down only its own coins wait.
 
 For each coin it works out:
 
