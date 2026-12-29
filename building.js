@@ -127,7 +127,8 @@ function climb() {
   const under = !big && (view ? $('words').lastElementChild.getBoundingClientRect().bottom + 4 : base(rows[1])) > $('foot').getBoundingClientRect().bottom - 34
   root.classList.toggle('deep', !last && (reading || under || (!chasing && ends < innerHeight - 50)))
   root.classList.toggle('past', !last && past)
-  if (reading && performance.now() - passed > 700) caption.rest()
+  // A line that's fading out keeps its words until it's gone.
+  if (reading && (last || !past) && performance.now() - passed > 700) caption.rest()
   scrolled = performance.now(); skyDue = 0; wake()
 }
 // From across the street it all looks smaller, so there's more of the ground to see.
@@ -275,7 +276,7 @@ function land(c) { if (c) stand(c); (c ? c.button : $('board').querySelector('su
 
 for (const w of wings) {
   w.el.addEventListener('pointerdown', e => {
-    if (e.button || e.target.closest('.door')) return
+    if (e.button) return
     const mouse = e.pointerType === 'mouse', now = performance.now(), at = spot(w, e), c = windowAt(w.rows, at.x, at.y, slack(e))
     // A finger that's only stopping the page from rolling doesn't want a file.
     fingers.set(e.pointerId, { mouse, at, c, was: !!c && c.on && (mouse || now - scrolled > 160), from: [e.clientX, e.clientY], t: e.timeStamp, far: false, seen: now, last: onScreen(e) })

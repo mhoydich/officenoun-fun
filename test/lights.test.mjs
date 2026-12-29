@@ -131,6 +131,16 @@ test("somebody's joke stays for whoever was sent to it, and the hint comes later
   f.line.free(); assert.ok(!f.hint().on.has('on')); f.wait(8000); assert.equal(f.said, "the owl's on 9.")
 })
 
+// A line that's been up long enough goes. Somebody new can be asked for just as it does.
+test('whoever is asked for as the last line goes is still heard', t => {
+  for (let after = 3500; after < 5000; after += 40) {
+    const f = foot(t); f.line.ask({ text: 'nine', who: {} }); f.line.lifted(); f.wait(after)
+    f.line.ask({ text: 'eight', who: {} }); f.wait(700)
+    assert.equal(f.said, 'eight', `after ${after} ms`)
+    t.mock.reset(); t.mock.timers.reset()
+  }
+})
+
 // Chrome keeps words hidden if they start to fade in just as the panel round them stops being hidden, unless the rule was about them too.
 test('whatever hides the line at the foot hides its words by name', () => {
   const css = readFileSync(new URL('../building.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')

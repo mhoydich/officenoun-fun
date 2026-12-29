@@ -46,7 +46,7 @@ export function makeCaption({ box, live, button, idle, still = () => false }) {
   // Nobody stays up for ever, and not for as long when there's somewhere you're wanted. Unless it's what you came for.
   function linger(line) {
     clearTimeout(away)
-    if (!line.quiet && !line.stay) away = setTimeout(() => { const next = quiet(); show(next); if (next.soon) tell(said) }, quiet().soon ? 1500 + said.length * 32 : 3600 + said.length * 60)
+    if (!line.quiet && !line.stay) away = setTimeout(() => { if (want) return; const next = quiet(); show(next); if (next.soon) tell(said) }, quiet().soon ? 1500 + said.length * 32 : 3600 + said.length * 60)
   }
   const quiet = () => ({ ...idle(), quiet: true })
   const held = now => shown && !shown.quiet ? Math.max(0, at + HOLD - now) : 0
