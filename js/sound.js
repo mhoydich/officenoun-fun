@@ -5,10 +5,13 @@ import { clamp, dice } from './paint.js'
 // A floor is a chord, left to right. The left hand walks down the scale from the roof to the street,
 // then four, five, home. Under the street it goes into the minor, where the old coins are.
 export const CHORDS = {
-  15: [74, 81, 86, 90, 93], 14: [74, 78, 81, 85, 88], 13: [79], 12: [73, 76, 81, 83, 88], 11: [71, 74, 78, 81, 85], 10: [69, 74, 78, 83], 9: [67, 71, 74, 81], 8: [66, 69, 74, 76, 81], 7: [64, 67, 71, 74, 78],
-  6: [62, 69, 71, 78], 5: [61, 64, 69, 71, 76], 4: [59, 62, 66, 69, 76], 3: [55, 62, 66, 71], 2: [57, 62, 64, 67, 71], 1: [50, 57, 62, 66, 71],
+  15: [74, 81, 86, 90, 93], 14: [74, 78, 81, 85, 88], 13: [79], 12: [73, 76, 81, 83, 88], 11: [71, 74, 78, 81, 85], 10: [69, 74, 78, 83, 86], 9: [67, 71, 74, 78, 81], 8: [66, 69, 74, 76, 81], 7: [64, 67, 71, 74, 78],
+  6: [62, 69, 71, 74, 78], 5: [61, 64, 69, 71, 76], 4: [59, 62, 66, 69, 76], 3: [55, 62, 66, 71, 74], 2: [57, 62, 64, 67, 71], 1: [50, 57, 62, 66, 71],
   B1: [53, 57, 60, 64, 67], B2: [50, 57, 62, 65, 69], B3: [46, 53, 57, 62, 65], B4: [45, 57, 62, 65],
 }
+// The clerk with a calculator for a head beeps when his light comes on. He has a desk on five floors, and these are
+// the two notes that are in the chord on all of them, a D and an F sharp.
+export const BEEPS = [98, 102]
 const hertz = m => 440 * 2 ** ((m - 69) / 12)
 
 // Struck glass: one clear note that drops quickly and then hangs, a little of the octave, and a tick of something
@@ -29,6 +32,13 @@ function glass(midi) {
   const soft = Math.floor(rate * 0.004)
   for (let i = 0; i < soft; i++) d[i] *= Math.sin(i / soft * Math.PI / 2) ** 2
   for (let i = 0, k = Math.floor(rate * 0.12); i < k; i++) d[n - 1 - i] *= i / k
+  return buf
+}
+
+// A flat little tone with its corners rubbed off.
+function beep(midi) {
+  const rate = RATE, n = Math.floor(rate * 0.052), buf = quiet(n, rate), d = buf.getChannelData(0), w = 2 * Math.PI * hertz(midi) / rate
+  for (let i = 0; i < n; i++) d[i] = (Math.sin(w * i) - Math.sin(3 * w * i) / 9) * Math.min(1, i / (rate * 0.004), (n - i) / (rate * 0.014))
   return buf
 }
 
@@ -70,6 +80,7 @@ function pick(name) {
   k.last = i
   return (k.list[i] ||= knock(recipe()))
 }
+let keys = null
 const PANE = 5     // one pane does for the notes either side of it
 function pane(midi) { if (!panes.has(midi)) panes.set(midi, glass(midi)); return panes.get(midi) }
 // The room it all happens in: not big, a bit dark, with a few hard walls close by.
@@ -151,6 +162,8 @@ export function makeSound(ctx, { to = ctx.destination, loud = 0.75 } = {}) {
     },
     // A whole floor at once, near enough. For when the sound wakes up late.
     floor(floor, at = ctx.currentTime) { (CHORDS[floor] || []).forEach((m, i, all) => ring(m, at + 0.02 + i * 0.045, { gain: 0.085, pan: (i / Math.max(1, all.length - 1) - 0.5) * 0.7, old: floor[0] === 'B', cents: floor === '13' ? -38 : 0 })) },
+    // The clerk's two. They're much quieter than the glass, and over before most of his money lands.
+    beeps(at = ctx.currentTime, { pan = 0 } = {}) { keys ||= BEEPS.map(beep); keys.forEach((b, i) => play(b, at + 0.05 + i * 0.095, { gain: 0.017, pan, room: 0.35 })) },
     // Change landing. v is what it's worth, in cents.
     coin(v, at, { pan = 0, gain = 1 } = {}) {
       if (v >= 10000 && gain > 1) play(pick('wad'), at, { gain: 0.12, pan, rate: 0.9 + roll() * 0.2 })

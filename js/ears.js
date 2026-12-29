@@ -4,7 +4,7 @@ import { sheet, stamp } from './paint.js'
 import { WIDE } from './plan.js'
 import { makeSound } from './sound.js'
 
-const KEPT = 'sound'
+const KEPT = 'sound', CLERK = 0      // the first drawing on the sheet is the one with a calculator for a head
 const recall = () => { try { return localStorage.getItem(KEPT) !== 'off' } catch { return true } }
 const keep = on => { try { localStorage.setItem(KEPT, on ? 'on' : 'off') } catch {} }
 
@@ -56,7 +56,7 @@ export function makeEars(button) {
   const side = c => ((c.x + c.w / 2) / WIDE - 0.5) * 0.85
   const soon = ms => ctx.currentTime + 0.003 + ms / 1000
   return {
-    light(c, on, ms = 0) { if (ready()) sound.click(on, soon(ms), { pan: side(c) }) },
+    light(c, on, ms = 0) { if (ready()) { sound.click(on, soon(ms), { pan: side(c) }); if (on && c.person.sprite === CLERK) sound.beeps(soon(ms), { pan: side(c) }) } },
     owl(c) { if (ready()) sound.click(false, soon(0), { pan: side(c), deep: true, gain: 0.9 }) },
     note(c, soft, ms = 0) { last = c.row.floor; lastAt = performance.now(); if (ready()) sound.note(c.row.floor, c.place, c.row.list.length, { at: soon(ms), pan: side(c), soft }) },
     coins(c, landing, ms = 0) { if (ready() && c.coins) c.coins.pieces.forEach((q, k) => sound.coin(q.v, soon(ms + landing(k)), { pan: side(c), gain: q.thud ? 1.2 : 1 })) },
