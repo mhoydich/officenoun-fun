@@ -67,12 +67,12 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
       } else status.textContent = await toClipboard(url) ? "the link's copied. paste it to somebody." : url
     })
     const step = (word, q) => { if (!q) return null; const b = el('button', { type: 'button', class: 'link' }, `${word}: `, el('span', q.lang ? { lang: q.lang } : {}, q.name)); b.addEventListener('click', () => go(q.id)); return b }
-    const back = el('button', { type: 'button', class: 'back' }, 'put it back')
-    back.addEventListener('click', shut)
+    // There's one at the top, and one where your thumb is when you've read to the end.
+    const back = how => { const b = el('button', { type: 'button', class: how }, 'put it back'); b.addEventListener('click', shut); return b }
     const named = el('h2', { id: 'file-name', tabIndex: -1, ...(p.lang ? { lang: p.lang } : {}) }, p.name)
 
     return el('div', { class: 'paper' },
-      back,
+      back('back'),
       el('div', { class: 'top' }, shot, el('div', {}, named, p.say && el('p', { class: 'means' }, p.say), p.ticker !== p.name && el('p', { class: 'ticker' }, p.ticker))),
       el('p', { class: 'joke' }, joke(p)),
       el('p', { class: 'ways send' }, send, status),
@@ -89,7 +89,8 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
         typed('address', address, SAME[p.id] && el('p', { class: 'red' }, SAME[p.id]), copy)),
       el('p', { class: 'promise' }, promise(p)),
       el('p', { class: 'ways' }, p.pump && el('a', { href: p.pump, target: '_blank', rel: 'noopener noreferrer' }, 'its page on pump.fun'), el('a', { href: p.chainLink, target: '_blank', rel: 'noopener noreferrer' }, 'see it on the chain')),
-      el('p', { class: 'ways' }, step('before', before), step('after', after)))
+      el('p', { class: 'ways' }, step('before', before), step('after', after)),
+      el('p', { class: 'ways' }, back('link')))
   }
   // The money's laid out to fit the paper, so it can only be done once the paper's there.
   function count() {

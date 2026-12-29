@@ -108,13 +108,13 @@ function lay() {
 // How far down the page each part of the building starts. Opening the board pushes the basement down.
 function tops() { for (const w of wings) w.top = w.canvas.getBoundingClientRect().top + scrollY }
 // The further down the page, the nearer the ground. Where there's reading to be done, the line at the foot keeps out of it,
-// and it does that sooner when all it has to say is where the owl is.
+// and it does that sooner when all it has to say is where the owl is. After the last word it's back, and it's the way up.
 function climb() {
   const board = $('board'), names = board.querySelector('.felt').getBoundingClientRect(), ends = wings[1].top + plans.down.tall * p - scrollY
-  const reading = ends < innerHeight / 2 || (board.open && names.top < innerHeight - 60 && names.bottom > innerHeight - 20)
+  const reading = ends < innerHeight / 2 || (board.open && names.top < innerHeight - 60 && names.bottom > innerHeight - 20), last = scrollY + innerHeight > root.scrollHeight - 90
   sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon)
   root.classList.toggle('away', scrollY > 40)
-  root.classList.toggle('deep', reading || (!chasing && ends < innerHeight - 50))
+  root.classList.toggle('deep', !last && (reading || (!chasing && ends < innerHeight - 50)))
   if (reading && performance.now() - passed > 700) caption.rest()
   scrolled = performance.now(); skyDue = 0; wake()
 }
@@ -545,6 +545,8 @@ function layTin() {
     lines.push([`${cash(cents)}. that's everything in `, all, got.length === curves.length ? ', put together.' : ' we could read, put together.'])
     for (const s of staff.staff) if (s.kind === 'pool' && money.coins[s.id]) lines.push(`${s.name}'s pool has ${cash(centsOf(money.coins[s.id].sol, money.solUsd))} in it. that isn't in the tin. it's on the desk in the corner office.`)
     lines.push(counted(Object.values(money.coins).map(v => Date.parse(v.read)), Date.parse(money.solUsdRead)))
+    // It takes a finger, so there's no use saying it to anybody who's having this read to them.
+    lines.push([make('span', { textContent: 'you can push it about.' }, { 'aria-hidden': true })])
   } else lines.push("we couldn't count it just now. we'll look again in a bit.")
   $('tin-says').replaceChildren(...lines.map(words => { const p = make('p'); p.append(...[words].flat()); return p }))
 }

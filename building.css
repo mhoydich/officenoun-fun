@@ -95,7 +95,7 @@ h1 span { display: block; }
 #tin-says p:not(:first-child) { font-size: 16px; color: var(--soft); }
 #tin { touch-action: pan-y; cursor: grab; }
 #tin:active { cursor: grabbing; }
-#print { background: var(--earth); padding: 34px 22px calc(150px + env(safe-area-inset-bottom)); }
+#print { background: var(--earth); box-shadow: 0 2px var(--earth); padding: 34px 22px calc(150px + env(safe-area-inset-bottom)); }
 #print p { font-size: 21px; line-height: 1.34; margin-top: 16px; text-wrap: pretty; }
 
 /* ---- the line at the foot ---- */
@@ -136,7 +136,7 @@ h1 span { display: block; }
 .row { display: grid; grid-template-columns: 82px 1fr; gap: 0 10px; border-top: 1px solid #bfb394; padding: 9px 0 10px; }
 dt { font-size: 14px; line-height: 1.5; color: var(--faint); }
 dd { font: 16px/1.42 var(--type); min-width: 0; }
-dd p { font: inherit; }
+dd p { font: inherit; text-wrap: pretty; }
 dd canvas { margin: 10px 0 8px; }
 .read { font-size: 14px; color: #57503f; }
 .red { color: var(--red); }
