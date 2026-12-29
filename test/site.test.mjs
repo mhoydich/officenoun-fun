@@ -119,7 +119,7 @@ test('nobody can take one coin for another with the same name', () => {
   assert.equal(floors.length, 4)
   assert.ok(has('other coins use the same name.', `four of them are ours too, ${where}.`, 'this one is the one at this address, all of it.'))
   assert.ok(has(`four of our coins have this name, ${where}`, 'nothing joins them up', "can't move to another chain", 'none of them is OFFICENOUN.'))
-  assert.ok(has('every trade pays a 1% tax for its first year. the office gets nine tenths of that, and flap keeps the rest.'))
+  assert.ok(has('every trade pays a 1% tax. the office gets nine tenths of it, and flap keeps the rest.', "it stops a year after the coin leaves flap's curve."))
 })
 
 test('the directory board says what the staff list says', t => {
