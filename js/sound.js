@@ -94,7 +94,7 @@ export function* ready() {
   for (const rate of [48000, 44100]) { echo(rate); yield }
 }
 
-export function makeSound(ctx, { to = ctx.destination, loud = 0.42 } = {}) {
+export function makeSound(ctx, { to = ctx.destination, loud = 0.75 } = {}) {
   const ringing = []
   // Everything goes through one small room, then a hand on the volume that never lets it get away.
   const out = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(), hall = ctx.createConvolver(), press = ctx.createDynamicsCompressor(), cap = ctx.createWaveShaper()
@@ -155,7 +155,7 @@ export function makeSound(ctx, { to = ctx.destination, loud = 0.42 } = {}) {
     coin(v, at, { pan = 0, gain = 1 } = {}) {
       if (v >= 10000 && gain > 1) play(pick('wad'), at, { gain: 0.12, pan, rate: 0.9 + roll() * 0.2 })
       else if (v >= 100) play(pick('note'), at, { gain: 0.035 * gain, pan, rate: 0.85 + roll() * 0.3 })
-      else play(pick('c' + v), at, { gain: 0.024 * { 25: 1, 10: 0.8, 5: 0.85, 1: 0.8 }[v] * gain * (0.75 + roll() * 0.5), rate: 0.96 + roll() * 0.08, pan, room: 0.25 })
+      else play(pick('c' + v), at, { gain: 0.048 * { 25: 1, 10: 0.8, 5: 0.85, 1: 0.8 }[v] * gain * (0.75 + roll() * 0.5), rate: 0.96 + roll() * 0.08, pan, room: 0.25 })
     },
     thud(at = ctx.currentTime, { pan = 0 } = {}) { play(pick('thud'), at, { gain: 0.22, pan, room: 0.6 }) },
     paper(at = ctx.currentTime) { play(pick('sheet'), at, { gain: 0.045, room: 0.2 }) },
