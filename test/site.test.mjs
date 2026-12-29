@@ -46,7 +46,7 @@ test('none of the words we never use, anywhere but in a coin\'s own name or line
 })
 
 // A few coins can't do without one of them. It's in their name, or it's what they say about themselves.
-const THEIRS = { TEAMMOON: ['moon'], TEAMOO: ['moon'], '不包涨': ['guarantee', 'guaranteed'], KUDOS: ['earned'] }
+const THEIRS = { TEAMMOON: ['moon'], TEAMOO: ['moon'], '不包涨': ['guarantee', 'guaranteed'] }
 
 test('nor in a name or a line, but for the few we know about', () => {
   for (const c of staff) {

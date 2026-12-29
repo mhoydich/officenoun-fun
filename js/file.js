@@ -2,7 +2,7 @@
 import { sheet as blank, stamp } from './paint.js'
 import { layDown } from './faces.js'
 import { centsOf } from './money.js'
-import { born, cash, day, floorName, inIt, many, promise, read, sending, share, sol, spoken, wentOut } from './words.js'
+import { born, cash, day, floorName, inIt, joke, many, promise, read, sending, share, sol, spoken, wentOut } from './words.js'
 
 // The one coin that's left pump.fun's curve, and when.
 const LEFT = { OFFICENOUN: '2026-12-21T04:51:24Z' }
@@ -74,7 +74,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     return el('div', { class: 'paper' },
       back,
       el('div', { class: 'top' }, shot, el('div', {}, named, p.say && el('p', { class: 'means' }, p.say), p.ticker !== p.name && el('p', { class: 'ticker' }, p.ticker))),
-      el('p', { class: 'joke' }, p.line),
+      el('p', { class: 'joke' }, joke(p)),
       el('dl', {},
         typed('started', born(Date.parse(p.started))),
         LEFT[p.id] && typed('left', `pump.fun's curve, on ${left(LEFT[p.id])}. it's had a pool of its own since.`),

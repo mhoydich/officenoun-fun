@@ -27,10 +27,17 @@ const stop = text => /[.?!]$/.test(text) ? text : text + '.'
 // What somebody's called when it's read out. The Chinese names have their meaning to be read instead.
 export const spoken = who => who.say || who.name
 export const floorName = f => f.floor[0] === 'B' ? `basement ${f.floor.slice(1)}, ${f.name.replace(', and storage', '')}` : f.floor === '13' ? 'floor 13, alone' : `floor ${f.floor}, ${f.name}`
-// One line about somebody, like a subtitle. If the line already starts with the name, that's introduction enough.
+// A name, or the first thing a line says, without the small word in front.
+const bare = text => text.toLowerCase().replace(/^(a|an|the) /, '').replace(/[.?!]\s*$/, '')
+const opening = line => line.match(/^[^.?!]*[.?!]?\s*/)[0]
+// One line about somebody, like a subtitle. If the first thing it says has the name in it, that's introduction enough.
 export function subtitle(who) {
-  const bare = who.line.toLowerCase().replace(/^(a|an|the) /, ''), name = who.name.toLowerCase()
-  return (bare.startsWith(name) ? '' : stop(who.name) + ' ') + who.line + (who.note ? ' ' + stop(who.note) : '')
+  return (bare(opening(who.line)).includes(bare(who.name)) ? '' : stop(who.name) + ' ') + who.line + (who.note ? ' ' + stop(who.note) : '')
+}
+// The same line for underneath their name, where it doesn't need to say who they are again.
+export function joke(who) {
+  const first = opening(who.line), again = [who.name, who.say || who.name].some(n => bare(n) === bare(first))
+  return again && first.length < who.line.length ? who.line.slice(first.length) : who.line
 }
 // What goes along when somebody sends a window to somebody. It says all that the caption says.
 export const sending = (who, url) => ({ title: `${spoken(who)}, office noun`, text: subtitle(who), url })

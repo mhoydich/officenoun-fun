@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { centsOf, change, together } from '../js/money.js'
-import { counted, inIt, promise, read, readAt, sending, wentOut } from '../js/words.js'
+import { counted, inIt, joke, promise, read, readAt, sending, subtitle, wentOut } from '../js/words.js'
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const { staff } = json('../data/staff.json'), now = json('../data/now.json')
@@ -44,6 +44,19 @@ test('a window that is sent to somebody says where the coin is not offered', () 
     if (c.note) assert.ok(text.endsWith(`${c.note}.`), c.id)
   }
   assert.equal(staff.filter(c => c.note).length, 5)
+})
+
+test('everybody says who they are once', () => {
+  for (const c of staff) {
+    const name = c.name.replace(/^(a|an|the) /, '')
+    assert.equal(subtitle(c).split(name).length, 2, subtitle(c))
+    // Their file has their name over the line already. It says the rest of it, and there always is some.
+    assert.ok(c.line.endsWith(joke(c)) && joke(c).length > 9, c.id)
+  }
+  assert.equal(subtitle(find('MODEL')), 'the model. a little house, not a listing.')
+  assert.equal(joke(find('MODEL')), 'a little house, not a listing.')
+  assert.equal(subtitle(find('CIRCLEBACK')), "let's circle back. we won't.")
+  assert.equal(joke(find('CIRCLEBACK')), "let's circle back. we won't.")
 })
 
 test('a time says whose it is, to anybody whose own clock says something else', () => {
