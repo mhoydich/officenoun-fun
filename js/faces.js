@@ -71,18 +71,20 @@ export function pieces(cents) {
     : Array(n).fill({ v }))
 }
 
-// Sets them out in rows for counting. Notes of the same sort overlap, so every edge shows.
+// Sets them out in rows for counting. Notes of the same sort overlap, so every edge shows, and whatever's the same
+// stays in one row if there's a row it fits in.
 export function spread(cents, room) {
-  const out = []
+  const out = [], all = pieces(cents), alike = (a, b) => !!a && !!b && a.v === b.v && !!a.wad === !!b.wad
   let x = 0, y = 0, row = [], prev = null
   const end = () => { const tall = Math.max(...row.map(q => q.f.height)); for (const q of row) q.y = y + tall - q.f.height; y += tall + 3; x = 0; row = []; prev = null }
-  for (const p of pieces(cents)) {
-    const f = face(p), same = prev && isNote(p.v) && prev.v === p.v && !!prev.wad === !!p.wad
-    let at = prev ? x + 2 - (same ? f.width - (p.wad ? 32 : 14) : 0) : 0
-    if (prev && (at + f.width > room || (isNote(prev.v) && !isNote(p.v)))) { end(); at = 0 }
+  all.forEach((p, i) => {
+    const f = face(p), more = alike(prev, p), step = !isNote(p.v) ? f.width + 2 : p.wad ? 34 : 16
+    let at = more ? x - f.width + step : prev ? x + 2 : 0, wide = f.width
+    if (!more) { for (let n = i + 1; alike(all[n], p) && wide + step <= room; n++) wide += step }
+    if (prev && (at + wide > room || (isNote(prev.v) && !isNote(p.v)))) { end(); at = 0 }
     const q = { ...p, f, x: at, y: 0 }
     out.push(q); row.push(q); x = at + f.width; prev = p
-  }
+  })
   if (row.length) end()
   return { list: out, tall: Math.max(0, y - 3), wide: Math.max(0, ...out.map(q => q.x + q.f.width)) }
 }
