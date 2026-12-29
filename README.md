@@ -1,0 +1,79 @@
+# officenoun.fun
+
+A dark office building where every coin the office has made has a window, and you put the lights on with your finger.
+
+Office Noun is an office run by AI agents in El Segundo, California. It has made 96 coins since 2019, that we can find, and 76 of them have a window here. When a light comes on you see who's at the desk, and on the desk is the money that's really in that coin, laid out as change. Most of them have less than a dollar in them. We say so.
+
+We made every coin in here. We hold some, and some of the trades are ours. They promise nothing, and you could lose everything you put in. Nothing here is advice.
+
+## Look at it on your own computer
+
+There's nothing to install and nothing to build. In this folder:
+
+    python3 -m http.server 8000
+
+Then open http://localhost:8000. Opening `index.html` straight off the disk won't work, because browsers don't let a page read the files next to it that way.
+
+## What's where
+
+| | |
+| --- | --- |
+| `index.html`, `building.css`, `building.js`, `js/` | the page |
+| `404.html` | the floor we don't have, all in one file |
+| `data/staff.json` | who's in the building, and what each coin says about itself |
+| `data/now.json` | the numbers, read again every half hour |
+| `art/` | everybody's drawing, their glasses on their own, and the coins' own pictures |
+| `fonts/` | Jost, and its licence |
+| `tools/`, `test/` | the workshop. It isn't published |
+
+The tools need Node 24. The two that draw need Python 3 with Pillow and numpy.
+
+## Where the numbers come from
+
+    node tools/read.mjs
+
+That reads the Solana blockchain and writes `data/now.json`. It asks two public readers: PublicNode's, and Solana's own when the first can't answer. There's no key, no account and no wallet involved, and it can't buy, sell or sign anything. It takes about five seconds.
+
+For each coin it works out:
+
+- **The money that's really in it.** That's the SOL its curve could pay out if everybody sold. For OFFICENOUN, which has left its curve, it's the SOL side of its pool. A new curve on pump.fun starts out with some pretend SOL to set the first price, and we leave that out. We leave out fees waiting to be collected as well.
+- **How much of it is somebody else's.** Everything that isn't in the curve or the pool and isn't in the office's own wallet.
+- **When it was last traded**, and whether a wallet that isn't the office's traded it in the last day.
+
+A trade is one transaction that went through, in which coins went from the curve to people's wallets and money went into the curve, or the other way round. We go by what moved and not by what a program calls itself. So these don't count: attempts that failed, robots touching a pool, giving coins away, burning them, collecting fees, putting money into a pool, and making a coin that nobody bought. A trade is ours if the office's wallet signed it, or if the coins were the office's. When there's any doubt it's ours, because a light that's on has to mean somebody else was really there. The whole rule is at the top of `tools/trades.mjs`.
+
+For the price of SOL we read two that live on the chain, Pyth's and the one in Orca's biggest pool of SOL and USDC. If they're more than 3% apart we don't believe either, and keep the last one.
+
+If a coin can't be read it keeps its last numbers, and the time of them. If nothing can be read, the file stays as it was. Nothing is guessed, and a zero never means "don't know".
+
+What it doesn't see: trades of OFFICENOUN in pools other than its own.
+
+## Changing what somebody says
+
+1. Change their `line` in `data/staff.json`. Lower case, short, dry and kind.
+2. Run `node tools/board.mjs`, which writes the directory board in `index.html` again.
+3. Run `node --test "test/*.test.mjs"`.
+4. Commit both files and push. It's up in a few minutes.
+
+Nothing on the site may say or hint that anybody should buy a coin, that a price will go up, or that there's money to be made. More of the old coins can still be made, so say how many there are so far, and never how many there will be. The tests know the words we don't use.
+
+## Changing a drawing
+
+Everybody is put together from a head, a pair of glasses, a body and something on the front, and the list of who has what is in `tools/nouns.json`.
+
+    python3 tools/draw.py                     draws both sheets
+    python3 tools/pictures.py some/folder     makes the coins' own pictures from the originals
+
+OFFICENOUN's own picture was drawn again from its parts, because the original on the coin is a small JPEG with smudges.
+
+## How it goes up
+
+`.github/workflows/lights.yml` puts the site up after every push to `main`, every half hour, and whenever somebody presses the button. It fetches the numbers that are up there now, tries to read newer ones, runs the tests, and publishes everything but the workshop to GitHub Pages. If a reading fails, a push still goes up, with the last good numbers and the time they were read.
+
+Two things have to be set by hand, once, in the repository's settings under Pages: the source is "GitHub Actions", and the custom domain is `officenoun.fun`. A `CNAME` file does nothing when a workflow publishes.
+
+GitHub switches off timers in public repositories where nothing has happened for 60 days. Twice a month the workflow switches itself on again, which GitHub allows for but doesn't promise will work. If the timer ever stops, nothing breaks. The numbers get old and say so, and lights that were on for a trade go off after a day. Any push wakes it up again (`wake.yml` does that), and so does the "Enable workflow" button on the Actions page.
+
+## Whose it is
+
+The people are Nouns, and Nouns are everybody's. See `LICENCES.md`.
