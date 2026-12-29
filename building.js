@@ -2,7 +2,7 @@
 import { sheet } from './js/paint.js'
 import { LOBBY, ROOF, SLAB, WIDE, basement, tower } from './js/plan.js'
 import { roof, shell, sign } from './js/tower.js'
-import { BOARD, OWLDESK, block, counter, earth, lobby, pavement, storage } from './js/street.js'
+import { BOARD, CLOCK, OWLDESK, block, counter, earth, hands, lobby, pavement, storage } from './js/street.js'
 import { beatAt, cell, change, dance, landing, level, lit, makeScene, setOff } from './js/scene.js'
 import * as steps from './js/dance.js'
 import { makeSky } from './js/sky.js'
@@ -16,7 +16,7 @@ import { SCORE, ready } from './js/sound.js'
 import { makeEars } from './js/ears.js'
 import { makeFile } from './js/file.js'
 import { makeTin } from './js/tin.js'
-import { cash, counted, floorName, inWords, onDesk, spoken, subtitle } from './js/words.js'
+import { cash, counted, floorName, inWords, onDesk, spoken, subtitle, wall } from './js/words.js'
 
 const DAY = 86400000, HALF_HOUR = 1800000
 const $ = id => document.getElementById(id), root = document.documentElement, later = setTimeout
@@ -101,7 +101,7 @@ function lay() {
   place(door, cellar.door.x, 0, cellar.door.w, cellar.tall)
   plans.down.rows.forEach((r, i) => Object.assign(years[i].style, { left: (left + 4) * p + 'px', top: (r.y - 11) * p + 'px', lineHeight: 9 * p + 'px' }))
   place($('read-board'), left + BOARD.x, plans.up.lobby + BOARD.y, BOARD.w, BOARD.h)
-  deskKey = signKey = lampKey = null
+  deskKey = signKey = lampKey = clockKey = null
   layTin()
   climb()
 }
@@ -412,7 +412,7 @@ function eyes(c, now) {
 
 // ---------------------------------------------------------------- pictures
 
-let raf = 0, nap = 0, skyDue = 0, deskKey = null, signKey = null, lampKey = null
+let raf = 0, nap = 0, skyDue = 0, deskKey = null, signKey = null, lampKey = null, clockKey = null
 function wake() { if (!raf && !document.hidden) { clearTimeout(nap); raf = requestAnimationFrame(frame) } }
 const near = (wing, y, tall) => { if (wing === wings[0] ? across.busy : across.over) return wing === wings[0]; const a = wing.top + y * p - scrollY; return a + tall * p > -12 && a < innerHeight + 12 }
 
@@ -447,7 +447,7 @@ function frame(now) {
   if (busy || now - gaze.at < 200) raf = requestAnimationFrame(frame)
   else { clearTimeout(nap); nap = later(wake, walking ? 34 : 90) }
 }
-// The sign, the red light on the mast, and whether he's at his desk.
+// The sign, the red light on the mast, the clock in the lobby, and whether he's at his desk.
 function fittings(now, beat) {
   const { scene } = wings[0], { lit: on, dark, wide, tall } = letters
   if (near(wings[0], 0, ROOF)) {
@@ -460,7 +460,11 @@ function fittings(now, beat) {
       scene.patch(x - 2, y - 2, 5, 5, g => { if (!lamp) return; g.fillStyle = 'rgba(255,74,54,.22)'; g.fillRect(x - 1, y - 2, 3, 5); g.fillRect(x - 2, y - 1, 5, 3); g.fillStyle = '#ff5a42'; g.fillRect(x, y, 1, 1) })
     }
   }
-  const top = plans.up.lobby, there = owl.kind === 'desk'
+  const top = plans.up.lobby, there = owl.kind === 'desk', five = Math.floor(Date.now() / 300000)
+  if (five !== clockKey && near(wings[0], top, LOBBY)) {
+    clockKey = five
+    scene.patch(bx + CLOCK.x, top + CLOCK.y, CLOCK.size, CLOCK.size, g => hands(g, bx, top, wall(five * 300000)))
+  }
   if (there !== deskKey && near(wings[0], top, LOBBY)) {
     deskKey = there
     scene.patch(bx + OWLDESK.x - 1, top + 1, 47, LOBBY - 1, g => { if (there) { g.drawImage(frames[1][0][0], bx + OWLDESK.x + 9, top + OWLDESK.y - 23); counter(g, bx, top, true) } })

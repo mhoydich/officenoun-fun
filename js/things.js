@@ -9,8 +9,8 @@ export const INK = {
 }
 
 export const LAMPS = {
-  // A drum shade on a pot. The originals have these.
-  table: { at: [4, 4], rows: ['..SSSSS..', '..sssss..', '.sssssss.', '.sssssss.', '.sssssss.', '.SSSSSSS.', '....B....', '....b....', '...ppp...', '..pPppp..', '..pPppp..', '..ppppp..', '...ppp...', '..BBBBB..'] },
+  // A coloured shade on a white pot. The originals have these.
+  table: { at: [4, 6], rows: ['..PPppp..', '..Ppppp..', '.PPppppp.', '.Ppppppp.', '.ppppppp.', '.yyyyyyy.', '....B....', '....b....', '...wwW...', '..wwwWW..', '..wwwWW..', '..wwwWW..', '...wWW...', '..BBBBB..'] },
   // Payroll's green ones, with a chain to pull.
   banker: { at: [5, 4], rows: ['...GGGGG...', '..gGGgggg..', '.gGGgggggg.', 'dgggggggggd', '.yyyyyyyyy.', '.....b..B..', '.....b..B..', '.....b..b..', '.....b.....', '....bBb....', '..bbbbbbb..', '..BBBBBBB..'] },
   // The drawing office leans over its work.
@@ -28,9 +28,11 @@ export const LAMPS = {
 }
 
 const FRIDGE = ['.wwwwwwwww', 'wOOOOOOOOW', 'wOrrOwwwOW', 'wOrrOwwwOW', 'wCCCCCCCCW', 'wOOuuOOOOW', 'wOuuuuOlOW', 'wOuuuuOlOW', 'wCCCCCCCCW', 'wONNNOOOOW', 'wONNNOrrOW', 'wONNNOrrOW', 'wCCCCCCCCW', 'wWWWWWWWWW', 'wWWWWWWWWW', 'wWWWWWWWWW', 'wWWWWWWWWW', '.K......K.']
-const LAPTOP = ['.......nN', '......nN.', '......nN.', '.....nN..', '.....nN..', 'CCCCCC...']
+// The back of a laptop, and the lamp over it, on an arm from the wall. Nights have those.
+const LAPTOP = ['mmmmmmmmm', 'mNNNKNNNm', 'mNkNNNkNm', 'mNNNKNNNm', 'mmmmmmmmm', 'CCCCCCCCC']
+const ARM = ['K...........', 'KKKKKKKK....', 'K......K....', '......KMK...', '.....KMKKK..', '....KMKKKKK.', '...KKKKKKKKK', '.....wwwww..', '......www...']
 
-export { FRIDGE, LAPTOP }
+export { ARM, FRIDGE, LAPTOP }
 
 // One lamp as a picture of its own.
 const kept = new Map()

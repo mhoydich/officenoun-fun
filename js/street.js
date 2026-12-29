@@ -5,6 +5,7 @@ import { NIGHT, glass } from './tower.js'
 
 export const OWLDESK = { x: 134, y: 37 }      // where his counter starts, from the lobby's top left
 export const BOARD = { x: 10, y: 9, w: 31, h: 33 }
+export const CLOCK = { x: 122, y: 11, size: 7 }
 
 export function lobby(g, bx, plan, wide) {
   const top = plan.lobby, floor = plan.ground, put = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(bx + x, top + y, w, h) }
@@ -27,8 +28,9 @@ export function lobby(g, bx, plan, wide) {
   g.drawImage(dots(36, LOBBY - 11, (x, y) => { const e = Math.abs(x - 17.5) / 18, c = mix([34, 25, 44], [92, 74, 100], e ** 3); return [...c, 0.72] }), bx + 74, top + 11)
   for (const x of [74, 82, 101, 109]) put(x, 11, 1, LOBBY - 11, x === 74 || x === 109 ? '#59618a' : '#454c70')
   put(91, 11, 2, LOBBY - 11, '#6b74a0'); put(83, 32, 7, 1, '#c9973f'); put(94, 32, 6, 1, '#c9973f')
-  // A clock, and the hooks where the keys go.
-  put(121, 10, 9, 9, '#241b2c'); put(122, 11, 7, 7, '#efe4cc')
+  // A clock without its hands, because they move, and the hooks where the keys go.
+  put(122, 10, 7, 9, '#241b2c'); put(121, 11, 9, 7, '#241b2c'); put(123, 11, 5, 7, '#efe4cc'); put(122, 12, 7, 5, '#efe4cc')
+  for (const [x, y] of [[125, 11], [128, 14], [125, 17], [122, 14]]) put(x, y, 1, 1, '#c4b08c')
   for (let k = 0; k < 10; k++) { put(166 + (k % 5) * 2, 9 + Math.floor(k / 5) * 5, 1, 2, k === 7 ? '#241b2c' : '#e2b765') }
   // Columns, because it's 1962.
   for (const x of [0, 60, 118, WIDE - 3]) { put(x, 0, 3, LOBBY, NIGHT.body); put(x, 0, 1, LOBBY, NIGHT.line); put(x + 2, 0, 1, LOBBY, NIGHT.deep) }
@@ -43,6 +45,15 @@ export function counter(g, bx, top, on) {
   put(x + 33, y - 9, 9, 3, '#138a4e'); put(x + 34, y - 10, 7, 1, '#35b873'); put(x + 34, y - 6, 7, 1, '#fff6cf'); put(x + 37, y - 5, 1, 4, '#c9973f'); put(x + 35, y - 1, 5, 1, '#c9973f')
   put(x + 2, y - 7, 9, 7, '#1d1b28'); put(x + 3, y - 6, 7, 4, on ? '#5a7f8c' : '#7fb0b8'); put(x + 4, y - 5, 2, 1, '#c8f0ea'); put(x + 7, y - 4, 2, 1, '#38505c')
   put(x + 14, y - 3, 3, 3, '#efe4cc'); put(x + 17, y - 2, 1, 1, '#efe4cc')
+}
+
+// The hands. The short one's the hours.
+export function hands(g, bx, top, [hours, minutes]) {
+  const whole = v => Math.sign(v) * Math.round(Math.abs(v) + 1e-9)
+  g.fillStyle = '#241b2c'
+  for (const [turn, long] of [[(hours + minutes / 60) / 12, 2], [minutes / 60, 3]]) for (let k = 0; k <= long; k++) {
+    g.fillRect(bx + CLOCK.x + 3 + whole(Math.sin(turn * Math.PI * 2) * k), top + CLOCK.y + 3 - whole(Math.cos(turn * Math.PI * 2) * k), 1, 1)
+  }
 }
 
 export function pavement(g, bx, plan, wide) {

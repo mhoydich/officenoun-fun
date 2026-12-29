@@ -1,6 +1,6 @@
 // What's behind each window, with the light on and with it off.
 import { clamp, css, dice, dots, lch, mix, rgb, seedOf, sheet, stamp } from './paint.js'
-import { FRIDGE, INK, LAMPS, LAPTOP, lamp } from './things.js'
+import { ARM, FRIDGE, INK, LAMPS, LAPTOP, lamp } from './things.js'
 import { SPECIAL } from './special.js'
 
 // How tall a room is, how far down the desk starts, and how far down the top of a person's square is.
@@ -36,7 +36,7 @@ function glow(kind, lx, ly, w) {
 }
 
 // Things a room can be told apart by.
-const POTS = [['#1c9c97', '#6fd6cf'], ['#e4572e', '#ff9b77'], ['#f3ead6', '#ffffff'], ['#3f5fa8', '#86a6ee'], ['#d99a1f', '#ffd27a']]
+const POTS = [['#1c9c97', '#6fd6cf'], ['#e4572e', '#ff9b77'], ['#8a5bbf', '#c6a2ea'], ['#3f5fa8', '#86a6ee'], ['#d99a1f', '#ffd27a']]
 
 export function furnish(who, floor, w, place) {
   const kind = lampOf(floor), roll = dice(seedOf(who.id)), right = place % 2 === 1, spare = w - 34
@@ -86,9 +86,10 @@ export function litRoom(room, person, swing = 0) {
   }
   if (L) { g.save(); if (flip) { g.translate(px * 2 + L.rows[0].length, 0); g.scale(-1, 1) } g.drawImage(lamp(kind, ...pot), px, py); g.restore() }
   else if (kind === 'fridge') stamp(g, px, py, FRIDGE, INK, right)
+  else if (kind === 'laptop') stamp(g, right ? w - 12 : 0, 3, ARM, INK, right)
   if (person) lay(k => k.drawImage(person, nx, ny))
   desk(g, w, top, h, tone, light)
-  if (kind === 'laptop') stamp(g, px, py + 1, LAPTOP, INK, right)
+  if (kind === 'laptop') stamp(g, px, py + 1, LAPTOP, INK)
   return c
 }
 
@@ -112,7 +113,7 @@ export function screenRoom(room, person) {
   k.drawImage(dots(w, h, (x, y) => { const v = light(x, y); return [...mix([8, 12, 34], [130, 190, 255], v), 0.82 - v * 0.45] }), 0, 0)
   g.drawImage(s, 0, 0)
   g.drawImage(dots(w, h - top, (x, y) => mix([12, 14, 28], [96, 150, 210], y === 0 ? light(x, top) * 0.9 : y < 3 ? light(x, top) * 0.4 : 0.03)), 0, top)
-  stamp(g, right ? w - 10 : 1, top - 5, LAPTOP, INK, right)
+  stamp(g, right ? w - 10 : 1, top - 5, LAPTOP, INK)
   return c
 }
 

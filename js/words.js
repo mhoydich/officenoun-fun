@@ -6,6 +6,8 @@ const part = (date, how) => new Intl.DateTimeFormat('en-US', { timeZone: HERE, .
 
 // The am or pm stays with its time.
 export const clock = date => part(date, { hour: 'numeric', minute: '2-digit' }).replace(' ', '\u00a0')
+// The hours and the minutes, for the clock in the lobby.
+export const wall = date => part(date, { hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).split(':').map(Number)
 export function day(date) {
   const year = { year: 'numeric' }, same = part(date, year) === part(Date.now(), year)
   return part(date, { month: 'long', day: 'numeric', ...(same ? {} : year) })

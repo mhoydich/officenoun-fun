@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { centsOf, change, together } from '../js/money.js'
 import { basement, tower } from '../js/plan.js'
 import * as scene from '../js/scene.js'
-import { cash, clock, counted, day, inIt, joke, onDesk, promise, read, readAt, sending, subtitle, wentOut } from '../js/words.js'
+import { cash, clock, counted, day, inIt, joke, onDesk, promise, read, readAt, sending, subtitle, wall, wentOut } from '../js/words.js'
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const { staff, floors } = json('../data/staff.json'), now = json('../data/now.json')
@@ -99,6 +99,12 @@ test('a time says whose it is, to anybody whose own clock says something else', 
   everywhere(said => { looked++; assert.equal(read(at, at), `read at 1:20\u00a0am on ${readAt(at).split(' on ')[1]}${said}.`) })
   assert.equal(looked, 3)
 })
+
+test('the clock in the lobby is on El Segundo time, wherever it is being looked at from', () => everywhere(() => {
+  assert.deepEqual(wall(at), [1, 20])
+  assert.deepEqual(wall(before), [21, 50])
+  assert.deepEqual(wall(Date.parse('2026-07-04T07:05:00Z')), [0, 5])
+}))
 
 test('an old price of SOL is not passed off as a new one', () => everywhere(said => {
   assert.equal(read(at, at - 60000), `read at ${readAt(at)}${said}.`)
