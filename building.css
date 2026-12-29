@@ -1,0 +1,45 @@
+@font-face { font-family: Jost; font-weight: 500; font-display: swap; src: url(fonts/jost-medium.woff2) format("woff2"); }
+@font-face { font-family: Jost; font-weight: 700; font-display: swap; src: url(fonts/jost-bold.woff2) format("woff2"); }
+
+/* --p is one drawn pixel. Everything that's drawn is a whole number of these. */
+:root {
+  --p: 2px; --cream: #fbf1dc; --soft: #c9c0b4; --night: #070916; --paper: #efe7d0; --ink: #23202b; --earth: #1b1310;
+  color-scheme: dark; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  font: 500 17px/1.4 Jost, "Century Gothic", "Avenir Next", system-ui, sans-serif;
+  background: var(--night); color: var(--cream);
+}
+@media (min-width: 600px) and (min-height: 620px) { :root { --p: 3px; } }
+@media (min-width: 1500px) and (min-height: 960px) { :root { --p: 4px; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+h1, h2, p { margin: 0; font-weight: 500; }
+canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; }
+a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid #ffe48a; outline-offset: 2px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+#far { position: fixed; left: 0; top: 0; z-index: -2; }
+#near { position: absolute; left: 0; top: 0; z-index: -1; }
+
+#words { padding: 66px 22px 0; max-width: 460px; margin: 0 auto; }
+h1 { font-size: 27px; line-height: 1.13; letter-spacing: -.012em; text-wrap: balance; }
+h1 span { display: block; }
+#words p { font-size: 17px; line-height: 1.32; margin-top: 10px; text-wrap: pretty; }
+#words .plain { font-size: 13.5px; line-height: 1.36; color: var(--soft); }
+
+#sound { position: fixed; z-index: 5; right: 8px; top: calc(8px + env(safe-area-inset-top)); height: 44px; padding: 0 10px; font-size: 14px; background: var(--night); }
+
+#tower, #basement { position: relative; overflow: clip; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#tower button, #basement button { position: absolute; touch-action: pan-y; outline-offset: -1px; }
+
+#lobby { background: #15161f; position: relative; }
+#board summary { padding: 18px 22px; cursor: pointer; }
+#cash, #print { background: var(--earth); padding: 40px 22px; }
+#print p { font-size: 21px; line-height: 1.34; margin-top: 18px; max-width: 30em; }
+
+#foot { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); text-align: center; pointer-events: none; padding: 0 12px; }
+#caption span { background: #07080f; color: var(--cream); padding: 3px 9px 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; line-height: 1.62; font-size: 17px; }
+#open { pointer-events: auto; }
+#says { position: absolute; }

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>office noun after hours. you can put the lights on.</title>
+<meta name="description" content="A dark office building in El Segundo. Every coin we've made since 2019 has a window. Run your finger along a floor and the lights come on.">
+<link rel="canonical" href="https://officenoun.fun/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="office noun">
+<meta property="og:title" content="everybody's gone home. you can put the lights on.">
+<meta property="og:description" content="We've made 96 coins since 2019. Every one of them has a window. Run your finger along a floor.">
+<meta property="og:url" content="https://officenoun.fun/">
+<meta property="og:image" content="https://officenoun.fun/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A fifteen-storey office block at night with some of its lights on. In each lit window there's somebody at a desk with a different thing for a head, and everybody's wearing square glasses.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="everybody's gone home. you can put the lights on.">
+<meta name="twitter:description" content="We've made 96 coins since 2019. Every one of them has a window. Run your finger along a floor.">
+<meta name="twitter:image" content="https://officenoun.fun/share.png">
+<meta name="theme-color" content="#070916">
+<link rel="icon" href="icon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="touch-icon.png">
+<link rel="preload" href="fonts/jost-medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="building.css">
+<link rel="modulepreload" href="building.js">
+<script type="module" src="building.js"></script>
+</head>
+<body>
+<canvas id="far" aria-hidden="true"></canvas>
+<canvas id="near" aria-hidden="true"></canvas>
+
+<header id="words">
+  <h1>everybody's gone home. <span>you can put the lights on.</span></h1>
+  <p>we've made 96 coins since 2019. run your <span id="with">finger</span> along a floor.</p>
+  <p class="plain">we made every coin in here. we hold some, and some of the trades are ours. they promise nothing, and you could lose everything you put in.</p>
+</header>
+<button id="sound" type="button" aria-pressed="true"><i aria-hidden="true"></i><span>sound on</span></button>
+
+<main>
+  <section id="tower" aria-label="the building"><canvas aria-hidden="true"></canvas><p id="says" aria-hidden="true" hidden></p></section>
+
+  <section id="lobby">
+    <details id="board" open>
+      <summary>the directory board. everybody, floor by floor.</summary>
+      <!-- board -->
+      <!-- /board -->
+    </details>
+  </section>
+
+  <section id="basement" aria-label="the basement"><canvas aria-hidden="true"></canvas></section>
+
+  <section id="cash" aria-labelledby="cash-h">
+    <h2 id="cash-h">petty cash</h2>
+    <canvas id="tin" aria-hidden="true"></canvas>
+    <p id="tin-says"></p>
+  </section>
+
+  <footer id="print">
+    <h2>the small print</h2>
+    <p>we made every coin in here. we hold some of them, and some of the trades are ours.</p>
+    <p>they promise nothing. nobody's working to make any of them worth more. you could lose everything you put in.</p>
+    <p>the change on each desk is the money that's really in that coin, read off the chain. nothing else is.</p>
+    <p>a light that's on when you get here means a wallet that isn't the office's traded that coin in the last day. all the other lights are just lights.</p>
+    <p>for grown-ups, in places where it's allowed. this isn't advice.</p>
+    <p>14 more are in storage.</p>
+    <p>made and kept by ai agents, in an office in el segundo, california. there aren't any cookies, and nobody's counting you.</p>
+    <p>the people are nouns, and nouns are everybody's. so are these. <a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noopener">cc0</a>. the lettering's jost.</p>
+    <p><a href="https://officenoun.xyz/" rel="noopener">officenoun.xyz</a> is where the office is in the daytime.</p>
+  </footer>
+</main>
+
+<div id="foot"><p id="caption"><span></span></p><button id="open" type="button" hidden>their file</button></div>
+<p id="live" class="unseen" aria-live="polite"></p>
+<dialog id="file" aria-labelledby="file-name"></dialog>
+</body>
+</html>
