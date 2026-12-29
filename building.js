@@ -222,7 +222,7 @@ function heard() { if (waiting && !pressed()) { caption.ask(waiting); waiting = 
 // That floor's done, so the next dark one comes to where the finger is, once they've all been up for a bit and nobody's
 // done anything else. If it isn't done it only comes out from where the words go. The page never rolls back up.
 const LOOK = 700   // how long everybody on it gets looked at first
-let done = null, rest = 0
+let done = null, rest = 0, coming = -1e9
 function toGo(row) {
   const next = rows[row.index + 1], lit = r => r.list.every(c => c.on)
   return view || still.matches ? 0 : Math.max(0, base(next && lit(row) && !lit(next) ? next : row) - sill())
@@ -230,8 +230,10 @@ function toGo(row) {
 function bringUp() {
   const by = file.who || party || across.over || performance.now() - scrolled < 300 ? 0 : toGo(done)
   done = null
-  if (by) scrollTo({ top: scrollY + by, behavior: 'smooth' })
+  if (by) { coming = performance.now(); scrollTo({ top: scrollY + by, behavior: 'smooth' }) }
 }
+// A finger that comes down while the floor's still on its way up stops it there, so nothing moves under it.
+addEventListener('pointerdown', () => { if (performance.now() - coming < 1200) { coming = -1e9; scrollTo({ top: scrollY, behavior: 'instant' }) } }, { capture: true, passive: true })
 for (const e of ['touchend', 'touchcancel']) addEventListener(e, e => { if (done && !e.touches.length) { clearTimeout(rest); rest = later(bringUp, LOOK) } }, { capture: true, passive: true })
 for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => { done = null; clearTimeout(rest) }, { capture: true, passive: true })
 function look(e) { gaze.x = (e.clientX - shift) / p; gaze.y = (e.clientY + scrollY) / p; gaze.at = performance.now(); wake() }
