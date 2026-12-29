@@ -109,7 +109,7 @@ function lay() {
 function tops() { for (const w of wings) w.top = w.canvas.getBoundingClientRect().top + scrollY }
 // The further down the page, the nearer the ground. Where there's reading to be done, the line at the foot keeps out of it.
 function climb() {
-  const board = $('board'), names = board.lastElementChild.getBoundingClientRect()
+  const board = $('board'), names = board.querySelector('.felt').getBoundingClientRect()
   sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon)
   root.classList.toggle('away', scrollY > 40)
   const deep = wings[1].top + plans.down.tall * p - scrollY < innerHeight * 0.8 || (board.open && names.top < innerHeight - 60 && names.bottom > innerHeight - 20)
@@ -278,9 +278,14 @@ function next(c, key) {
   return row ? [...row.list].sort((a, b) => off(a) - off(b))[0] : null
 }
 
+const downstairs = { wing: wings[0], y: plans.up.lobby, tall: LOBBY }
 let rattled = -1e9
 door.addEventListener('click', () => { rattled = performance.now(); ears.thud(); caption.say({ text: INSIDE }); wake() })
 $('read-board').addEventListener('click', () => { $('board').open = true; $('board').scrollIntoView({ block: 'start', behavior: still.matches ? 'auto' : 'smooth' }) })
+// It's a long way back up from the end of the list, so there's a way out down there as well.
+const shut = make('button', { type: 'button', className: 'shut', textContent: 'shut the board' })
+$('board').querySelector('.felt').append(shut)
+shut.addEventListener('click', () => { $('board').open = false; $('board').querySelector('summary').focus({ preventScroll: true }); face(downstairs, 0.45, 'instant') })
 
 // ---------------------------------------------------------------- files
 
