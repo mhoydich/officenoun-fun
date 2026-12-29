@@ -1,216 +1,436 @@
+// The building. Puts the pictures, the lights, the sound and the words together, and listens for fingers.
 import { sheet } from './js/paint.js'
-import { ROOF, SLAB, WIDE, basement, tower } from './js/plan.js'
+import { LOBBY, ROOF, SLAB, WIDE, basement, tower } from './js/plan.js'
 import { roof, shell, sign } from './js/tower.js'
-import { block, counter, earth, lobby, pavement, storage } from './js/street.js'
-import { cell, change, landing, level, makeScene } from './js/scene.js'
+import { BOARD, OWLDESK, block, counter, earth, lobby, pavement, storage } from './js/street.js'
+import { beatAt, cell, change, dance, landing, level, lit, makeScene } from './js/scene.js'
+import * as steps from './js/dance.js'
 import { makeSky } from './js/sky.js'
 import { makeCaption } from './js/caption.js'
 import { between, windowAt } from './js/finger.js'
-import { ROUND, owlAt, rounds } from './js/owl.js'
+import { makeGuard } from './js/guard.js'
 import { centsOf } from './js/money.js'
-import { swing, unwell } from './js/lights.js'
+import { keepStill, swing } from './js/lights.js'
+import { SCORE, ready } from './js/sound.js'
+import { makeEars } from './js/ears.js'
+import { makeFile } from './js/file.js'
+import { makeTin } from './js/tin.js'
+import { cash, floorName, inWords, readAt, spoken, subtitle } from './js/words.js'
 
-const $ = id => document.getElementById(id), root = document.documentElement
+const DAY = 86400000, HALF_HOUR = 1800000
+const $ = id => document.getElementById(id), root = document.documentElement, later = setTimeout
 const still = matchMedia('(prefers-reduced-motion: reduce)')
-const read = async (path, how) => { const r = await fetch(path, how); if (!r.ok) throw new Error(path + ' ' + r.status); return r.json() }
 const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
-const later = (ms, f) => setTimeout(f, ms)
+async function read(path, how) { const r = await fetch(path, how); if (!r.ok) throw new Error(`${path} ${r.status}`); return r.json() }
+// Properties go in more, attributes in marks.
+function make(tag, more, marks = {}) { const e = Object.assign(document.createElement(tag), more); for (const k in marks) e.setAttribute(k, marks[k]); return e }
+
+// ---------------------------------------------------------------- everybody
 
 const [staff, faces, specs] = await Promise.all([read('data/staff.json'), image('art/staff.png'), image('art/glasses.png')])
+root.classList.add('up')
 const people = new Map(staff.staff.map(s => [s.id, s]))
 const crop = (from, n) => { const [c, g] = sheet(32, 32); g.drawImage(from, n % 12 * 32, Math.floor(n / 12) * 32, 32, 32, 0, 0, 32, 32); return c }
 const plans = { up: tower(staff.floors), down: basement(staff.floors) }
-const wings = [
-  { el: $('tower'), plan: plans.up },
-  { el: $('basement'), plan: plans.down },
-].map(w => ({ ...w, canvas: w.el.querySelector('canvas'), rows: w.plan.rows, scene: null, top: 0 }))
-const cells = []
-for (const w of wings) for (const row of w.rows) {
-  row.wing = w
+const wings = [{ el: $('tower'), plan: plans.up }, { el: $('basement'), plan: plans.down }]
+  .map(w => ({ ...w, canvas: w.el.querySelector('canvas'), rows: w.plan.rows, scene: null, top: 0 }))
+const rows = wings.flatMap(w => w.rows), cells = []
+rows.forEach((row, index) => {
+  row.index = index; row.wing = wings.find(w => w.rows.includes(row))
+  row.el = make('div', { className: 'floor' }, { role: 'group', 'aria-label': floorName(row) })
   row.list = row.spots.map(s => { const who = people.get(s.id); return cell(s, row, who, crop(faces, who.sprite), crop(specs, who.sprite)) })
-  cells.push(...row.list)
-}
+  for (const c of row.list) {
+    c.button = make('button', { type: 'button', tabIndex: -1 }, { 'data-id': c.id })
+    row.el.append(c.button); cells.push(c)
+  }
+  row.wing.el.append(row.el)
+})
 const byId = new Map(cells.map(c => [c.id, c]))
+const named = c => c.button.setAttribute('aria-label', `${spoken(c.person)}, ${c.on ? 'light on. opens the file' : 'light off'}`)
+cells.forEach(named); cells[0].button.tabIndex = 0
 
-// Where everything goes on this screen.
+// The two things in the basement that aren't windows: the years on the ceilings, and a locked door.
+const INSIDE = `${staff.storage} more in here.`, cellar = plans.down.rows.at(-1)
+const years = plans.down.rows.map(r => make('span', { className: 'year', textContent: r.name }, { 'aria-hidden': 'true' }))
+const door = make('button', { type: 'button', className: 'door' }, { 'aria-label': `a locked door. ${INSIDE}` })
+door.append(make('span', { textContent: INSIDE })); cellar.el.append(door); wings[1].el.append(...years)
+
+// ---------------------------------------------------------------- where everything goes
+
 const sky = makeSky($('far'), $('near')), letters = sign()
-let p = 2, bx = 0, wide = 0, shift = 0, sign0 = null
+let p = 2, bx = 0, shift = 0, big = false, roofAt = null, scrolled = -1e9
+const place = (el, x, y, w, h) => Object.assign(el.style, { left: x * p + 'px', top: y * p + 'px', width: w * p + 'px', height: h * p + 'px' })
+const size = (c, more) => Object.assign(c.style, { width: c.width * p + 'px', height: c.height * p + 'px', marginLeft: shift + 'px', ...more })
+
 function lay() {
   p = parseFloat(getComputedStyle(root).getPropertyValue('--p')) || 2
-  const vw = root.clientWidth, big = vw >= 1100 && vw > innerHeight, words = $('words')
-  wide = Math.ceil(vw / p); bx = Math.floor((wide - WIDE) / 2); shift = Math.round((vw - wide * p) / 2)
+  const vw = root.clientWidth, words = $('words'), wide = Math.ceil(vw / p)
+  big = matchMedia('(min-width: 1100px) and (min-aspect-ratio: 1/1)').matches
+  bx = Math.floor((wide - WIDE) / 2); shift = Math.round((vw - wide * p) / 2)
   root.classList.toggle('big', big)
+  // The words get whatever they need, and the roof comes in under them on a whole dot.
   words.style.minHeight = ''
-  if (!big) words.style.minHeight = Math.ceil(Math.max(words.offsetHeight + 14, innerHeight * 0.4) / p) * p + 'px'
-  for (const w of wings) { const c = w.canvas; c.width = wide; c.height = w.plan.tall; c.style.width = wide * p + 'px'; c.style.height = w.plan.tall * p + 'px'; c.style.marginLeft = shift + 'px' }
-  const top = wings[0].el.offsetTop, roofline = Math.round(top / p) + ROOF - SLAB - 3
-  const H = Math.ceil(Math.max(innerHeight, vw < 600 ? innerHeight * 1.3 : 0) / p) + 1, hy = big ? Math.round(H * 0.5) : roofline - 4
-  const boxes = [...words.children].map(el => { const r = el.getBoundingClientRect(); return [r.left / p, (r.top + scrollY) / p, r.right / p, (r.bottom + scrollY) / p] })
-  for (const c of [$('far'), $('near')]) { c.style.width = wide * p + 'px'; c.style.marginLeft = shift + 'px' }
-  sky.lay({ width: wide, height: H, horizon: hy, tall: big ? hy : roofline, big, keep: boxes, moonAt: big ? [Math.round(bx + WIDE + (wide - bx - WIDE) * 0.5), Math.round(hy * 0.34)] : [Math.round(32 / p) + 5, Math.round(32 / p) + 3] })
-  $('far').style.height = H * p + 'px'; $('near').style.height = $('near').height * p + 'px'
+  if (!big) words.style.minHeight = Math.ceil(Math.max(words.offsetHeight + 12, innerHeight * 0.4) / p) * p + 'px'
+  for (const w of wings) { w.canvas.width = wide; w.canvas.height = w.plan.tall; size(w.canvas) }
+  for (const w of wings) w.top = w.canvas.getBoundingClientRect().top + scrollY
+
+  const roofline = Math.round(wings[0].top / p) + ROOF - SLAB - 3
+  const tall = Math.ceil(Math.max(innerHeight, vw < 600 ? innerHeight * 1.3 : 0) / p) + 1, horizon = big ? Math.round(tall * 0.62) : roofline - 4
+  const keep = [...words.children].map(el => { const r = el.getBoundingClientRect(); return [r.left / p, (r.top + scrollY) / p, r.right / p, (r.bottom + scrollY) / p] })
+  const corner = Math.round(32 / p)
+  sky.lay({ width: wide, height: tall, horizon, tall: big ? horizon : roofline, big, keep, moonAt: big ? [Math.round(bx + WIDE + (wide - bx - WIDE) * 0.52), Math.round(horizon * 0.3)] : [corner + 5, corner + 3] })
+  size($('far')); size($('near'))
+
   wings[0].scene = makeScene(wings[0].canvas, wings[0].rows, bx, g => {
-    sign0 = roof(g, bx, letters); block(g, bx, plans.up, wide); shell(g, bx, plans.up, big ? 1 : -1); lobby(g, bx, plans.up, wide); pavement(g, bx, plans.up, wide); counter(g, bx, plans.up.lobby)
-    for (const l of letters.lit) g.drawImage(l.picture, sign0.x + l.x, sign0.y)
+    roofAt = roof(g, bx, letters); block(g, bx, plans.up, wide); shell(g, bx, plans.up, big ? 1 : -1)
+    lobby(g, bx, plans.up, wide); pavement(g, bx, plans.up, wide); counter(g, bx, plans.up.lobby)
+    for (const l of letters.lit) g.drawImage(l.picture, roofAt.x + l.x, roofAt.y)
   })
-  wings[1].scene = makeScene(wings[1].canvas, wings[1].rows, bx, g => { earth(g, bx, plans.down, wide); for (const r of plans.down.rows) storage(g, bx, r) })
-  for (const w of wings) { w.top = w.canvas.getBoundingClientRect().top + scrollY; for (const r of w.rows) { r.key = null; for (const c of r.list) { const [h, k] = hit(c); h.style.cssText = ''; Object.assign(h.style, { left: shift + (bx + c.x) * p + 'px', top: r.y * p + 'px', width: c.w * p + 'px', height: r.tall * p + 'px' }) } } }
+  wings[1].scene = makeScene(wings[1].canvas, wings[1].rows, bx, g => { earth(g, bx, plans.down, wide); storage(g, bx, cellar) })
+  const left = shift / p + bx
+  for (const row of rows) { row.key = null; place(row.el, left, row.y, WIDE, row.tall); for (const c of row.list) place(c.button, c.x, 0, c.w, row.tall) }
+  place(door, cellar.door.x, 0, cellar.door.w, cellar.tall)
+  plans.down.rows.forEach((r, i) => Object.assign(years[i].style, { left: (left + 4) * p + 'px', top: (r.y - 11) * p + 'px', lineHeight: 9 * p + 'px' }))
+  place($('read-board'), left + BOARD.x, plans.up.lobby + BOARD.y, BOARD.w, BOARD.h)
+  deskKey = signKey = lampKey = null
+  layTin()
   climb()
 }
-const hits = new Map()
-function hit(c) {
-  if (!hits.has(c)) {
-    const b = document.createElement('button')
-    b.type = 'button'; b.tabIndex = -1; b.dataset.id = c.id
-    c.row.wing.el.append(b); hits.set(c, b)
-  }
-  return [hits.get(c)]
-}
-function climb() { sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon); wake(); skyDue = 0 }
+// The further down the page, the nearer the ground.
+function climb() { sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon); scrolled = performance.now(); skyDue = 0; wake() }
 
-// ---- the lights ----
-const label = c => `${c.person.name}, ${c.on ? 'light on' : 'light off'}`
-function put(c, on, now = performance.now(), delay = 0) {
+// ---------------------------------------------------------------- the lights
+
+const ears = makeEars($('sound'))
+const caption = makeCaption({ box: $('caption'), live: $('live'), button: $('open'), idle: () => guard.where(Date.now()) })
+let touched = false, held = null, party = false
+
+function put(c, on, now = performance.now(), wait = 0) {
   if (c.on === on) return false
   c.on = on
-  if (on) { c.since = now + delay; c.blink = now + delay + 330 + c.own * 420 } else c.off = now
-  hits.get(c)?.setAttribute('aria-label', label(c))
-  wake()
+  if (on) { c.since = now + wait; c.blink = now + wait + 330 + c.own * 420 } else c.off = now
+  named(c); wake()
   return true
 }
-const line = c => { const s = c.person, dot = /[.?!]$/.test(s.name) ? ' ' : '. '; const same = s.line.toLowerCase().startsWith(s.name.toLowerCase()); return (same ? '' : s.name + dot) + s.line + (s.note ? ' ' + s.note + '.' : '') }
-let touched = 0
+// A finger's gone past somebody. order is how many it's gone past since the last time we looked.
 function pass(c, order = 0) {
-  const now = performance.now(), fresh = put(c, true, now, order * 14)
-  touched = now
-  if (!fresh) c.ping = now + order * 14
-  caption.ask({ text: line(c), who: c })
+  const now = performance.now(), wait = order * 14, fresh = put(c, true, now, wait)
+  touched = true
+  if (fresh) {
+    ears.light(c, true, wait); ears.note(c, false, wait); ears.coins(c, landing, wait)
+    if (navigator.vibrate && navigator.userActivation?.hasBeenActive && !still.matches) navigator.vibrate(4)
+    const words = guard.noticed(c, Date.now())
+    if (words) speak(words, c.row)
+  } else { c.ping = now + wait; ears.note(c, true, wait) }
+  caption.ask({ text: subtitle(c.person), who: c })
+  if (fresh && !party && cells.every(q => q.on)) everything()
   wake()
   return fresh
 }
+// Every light in the building.
+function everything() {
+  const words = { text: "that's every light in the building. the owl's on his way up." }
+  if (still.matches) { caption.say(words); return }
+  party = true
+  later(() => { dance(performance.now() + 60); ears.show(); wake() }, 420)
+  later(() => { dance(0); party = false; signKey = null; caption.say(words); wake() }, 480 + SCORE.long * 1000)
+}
+// Nobody's touched anything, so one comes on by itself. That's all the help there is.
+function nudge() {
+  if (touched) return
+  later(nudge, 12000)
+  if (document.hidden || file.who) return
+  const mid = scrollY + innerHeight * 0.62, far = r => Math.abs(r.wing.top + (r.y + r.tall / 2) * p - mid)
+  const row = [...rows].sort((a, b) => far(a) - far(b))[0], dark = row.list.filter(c => !c.on), c = dark[Math.floor(Math.random() * dark.length)]
+  if (c && far(row) < innerHeight * 0.4) { put(c, true); later(() => { if (!c.real && c !== caption.who) put(c, false) }, 1700) }
+}
 
-// ---- fingers ----
+// ---------------------------------------------------------------- fingers
+
 const fingers = new Map(), gaze = { x: 0, y: 0, at: -1e9 }
+let handled = -1e9
 const spot = (w, e) => ({ x: (e.clientX - shift) / p - bx, y: (e.clientY + scrollY - w.top) / p })
 function look(e) { gaze.x = (e.clientX - shift) / p; gaze.y = (e.clientY + scrollY) / p; gaze.at = performance.now(); wake() }
+
 for (const w of wings) {
   w.el.addEventListener('pointerdown', e => {
-    if (e.button) return
-    const at = spot(w, e), c = windowAt(w.rows, at.x, at.y)
-    fingers.set(e.pointerId, { at, c, was: !!c && c.on, from: [e.clientX, e.clientY], t: performance.now(), far: false })
+    if (e.button || e.target.closest('.door')) return
+    const now = performance.now(), at = spot(w, e), c = windowAt(w.rows, at.x, at.y)
+    // A finger that's only stopping the page from rolling doesn't want a file.
+    fingers.set(e.pointerId, { at, c, was: !!c && c.on && now - scrolled > 160, from: [e.clientX, e.clientY], t: now, far: false, seen: now })
     look(e)
     if (c && e.pointerType !== 'mouse') pass(c)
   })
   w.el.addEventListener('pointermove', e => {
     const mouse = e.pointerType === 'mouse', now = performance.now()
     let f = fingers.get(e.pointerId)
-    if (!f) { if (!mouse) return; const at = spot(w, e); f = { at, c: null, from: [e.clientX, e.clientY], t: now, far: true, seen: now }; fingers.set(e.pointerId, f) }
-    if (mouse && now - (f.seen || 0) > 250) f.at = spot(w, e)
+    if (!f) { if (!mouse) return; f = { at: spot(w, e), c: null, from: [e.clientX, e.clientY], t: now, far: true, seen: now }; fingers.set(e.pointerId, f) }
+    if (mouse && now - f.seen > 250) f.at = spot(w, e)
     f.seen = now
     if (Math.hypot(e.clientX - f.from[0], e.clientY - f.from[1]) > 9) f.far = true
+    // Every window between here and the last place we saw it, however fast it went.
     const path = e.getCoalescedEvents?.() || [], met = []
     for (const q of path.length ? path : [e]) { const at = spot(w, q); for (const c of between(w.rows, f.at, at)) if (c !== (met.at(-1) || f.c)) met.push(c); f.at = at }
     met.forEach((c, i) => pass(c, i))
     if (met.length) f.c = met.at(-1)
     look(e)
   })
-  const done = (e, tap) => {
-    const f = fingers.get(e.pointerId)
-    if (e.pointerType !== 'mouse') fingers.delete(e.pointerId)
+  const lift = (e, tap) => {
+    const f = fingers.get(e.pointerId), now = performance.now(), mouse = e.pointerType === 'mouse'
+    if (!mouse || !tap) fingers.delete(e.pointerId)
     if (!f) return
-    handled = performance.now()
-    if (tap && f.c && !f.far && performance.now() - f.t < 700 && (e.pointerType === 'mouse' || f.was)) open(f.c)
-    if (e.pointerType === 'mouse') f.far = true
+    handled = now
+    if (tap && f.c && !f.far && now - f.t < 700 && (mouse || f.was)) open(f.c)
+    f.far = true
   }
-  w.el.addEventListener('pointerup', e => done(e, true))
-  w.el.addEventListener('pointercancel', e => done(e, false))
+  w.el.addEventListener('pointerup', e => lift(e, true))
+  w.el.addEventListener('pointercancel', e => lift(e, false))
   w.el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') fingers.delete(e.pointerId) })
+  // Keyboards and screen readers press the buttons themselves.
   w.el.addEventListener('click', e => {
-    if (performance.now() - handled < 700 && e.detail) return
     const c = byId.get(e.target.closest('button')?.dataset.id)
-    if (c) c.on && !fresh(c) ? open(c) : pass(c)
+    if (!c || (performance.now() - handled < 700 && e.detail)) return
+    stand(c); if (c.on) open(c); else pass(c)
   })
+  w.el.addEventListener('keydown', e => {
+    const c = byId.get(e.target.dataset.id), to = c && !e.metaKey && !e.ctrlKey && !e.altKey ? next(c, e.key) : false
+    if (to === false) return
+    e.preventDefault()
+    if (!to) return
+    stand(to); to.button.focus({ preventScroll: true }); to.button.scrollIntoView({ block: 'nearest', behavior: still.matches ? 'auto' : 'smooth' })
+    Object.assign(gaze, { at: performance.now(), x: bx + to.x + to.w / 2, y: to.row.wing.top / p + to.row.y + 14 })
+    pass(to)
+  })
+  w.el.addEventListener('focusin', e => { if (!touched && e.target.matches('[data-id]:focus-visible')) caption.say({ text: 'the arrow keys put the lights on. enter opens a file.' }) })
 }
-let handled = -1e9
-const fresh = c => performance.now() - c.since < 60
-function open(c) { console.info('open', c.id) }
+// Only one window at a time can be tabbed to: the last one you were at.
+function stand(c) { for (const q of cells) q.button.tabIndex = q === c ? 0 : -1 }
+// Where an arrow goes. Nowhere's null, and any other key's false.
+function next(c, key) {
+  const { list, index } = c.row, mid = c.x + c.w / 2
+  if (key === 'ArrowLeft') return list[c.place - 1] || null
+  if (key === 'ArrowRight') return list[c.place + 1] || null
+  if (key === 'Home') return list[0]
+  if (key === 'End') return list.at(-1)
+  if (key !== 'ArrowUp' && key !== 'ArrowDown') return false
+  const row = rows[index + (key === 'ArrowDown' ? 1 : -1)], off = q => Math.abs(q.x + q.w / 2 - mid)
+  return row ? [...row.list].sort((a, b) => off(a) - off(b))[0] : null
+}
 
-// ---- the owl ----
-const walk = [...[...plans.down.rows].reverse().map(r => ({ floor: r.floor, cells: r.list, row: r })), { floor: 'street', cells: [] }, ...[...plans.up.rows].reverse().map(r => ({ floor: r.floor, cells: r.list, row: r }))]
-const { legs, visits } = rounds(walk), rowOf = new Map(walk.map(f => [f.floor, f.row]))
-const frames = [1, -1].map(dir => staff.owl.map(n => { const [c, g] = sheet(32, 32); if (dir < 0) { g.translate(32, 0); g.scale(-1, 1) } g.drawImage(crop(faces, n), 0, 0); const [d, k] = sheet(32, 32); k.drawImage(c, 0, 0); k.globalCompositeOperation = 'source-atop'; k.fillStyle = 'rgba(9,11,26,.62)'; k.fillRect(0, 0, 32, 32); return [c, d] }))
-let owl = null, rounded = Date.now()
+let rattled = -1e9
+door.addEventListener('click', () => { rattled = performance.now(); ears.thud(); caption.say({ text: INSIDE }); wake() })
+$('read-board').addEventListener('click', () => { $('board').open = true; $('board').scrollIntoView({ block: 'start', behavior: still.matches ? 'auto' : 'smooth' }) })
+
+// ---------------------------------------------------------------- files
+
+let came = null      // whose window was tapped, and how far down the page we were
+const file = makeFile({
+  dialog: $('file'), ears, still: () => still.matches, money: () => money,
+  floorOf: id => byId.get(id).row,
+  beside: id => { const i = cells.indexOf(byId.get(id)); return [cells[i - 1]?.person, cells[i + 1]?.person] },
+  // No picture we can use means a photo of them at their desk.
+  drawn(who) { const c = byId.get(who.id), [s, g] = sheet(34, 34); g.drawImage(lit(c), -Math.max(0, Math.min(c.w - 34, c.room.nx - 1)), 1 - c.room.ny); return s },
+  go: id => { history.replaceState(history.state, '', '#' + encodeURIComponent(id)); route() },
+  gone() {
+    const c = held, from = came; held = came = null
+    if (location.hash.length > 1) { if (history.state?.file) history.back(); else history.replaceState(null, '', location.pathname + location.search) }
+    if (c && from && c === from.c) scrollTo({ top: from.y, behavior: still.matches ? 'auto' : 'smooth' })
+  },
+})
+function open(c) {
+  came ||= { c, y: scrollY }
+  if (hashed() !== c) history.pushState({ file: true }, '', '#' + encodeURIComponent(c.id))
+  route()
+}
+function hashed() { try { const id = decodeURIComponent(location.hash.slice(1)); return byId.get(id) || byId.get(id.toUpperCase()) || null } catch { return null } }
+// Whoever's in the address, their file's out.
+function route(now) {
+  const c = hashed()
+  if (!c) { file.shut(); return }
+  held = c; stand(c)
+  if (c.on) caption.ask({ text: subtitle(c.person), who: c }); else pass(c)
+  file.open(c.person)
+  bring(c, now === true)
+}
+// Keeps whoever it is in sight, over the top of the paper or beside it.
+function bring(c, now) {
+  const { wing, y, tall } = c.row, top = big ? wing.top + (y + tall / 2) * p - innerHeight / 2 : wing.top + (y - SLAB - 2) * p
+  scrollTo({ top: Math.max(0, top), behavior: now || still.matches ? 'instant' : 'smooth' })
+}
+addEventListener('popstate', route); addEventListener('hashchange', route)
+$('open').addEventListener('click', () => { if (caption.who) open(caption.who) })
+
+// ---------------------------------------------------------------- the owl
+
+const asFloor = row => ({ floor: row.floor, cells: row.list })
+const guard = makeGuard([...plans.down.rows.map(asFloor).reverse(), { floor: 'street', cells: [] }, ...plans.up.rows.map(asFloor).reverse()])
+// Three pictures of him each way, by the light of a room and in the dark.
+const frames = [1, -1].map(dir => staff.owl.map(n => {
+  const [c, g] = sheet(32, 32), [d, k] = sheet(32, 32)
+  if (dir < 0) { g.translate(32, 0); g.scale(-1, 1) }
+  g.drawImage(crop(faces, n), 0, 0)
+  k.drawImage(c, 0, 0); k.globalCompositeOperation = 'source-atop'; k.fillStyle = 'rgba(9,11,26,.62)'; k.fillRect(0, 0, 32, 32)
+  return [c, d]
+}))
+const says = $('says')
+let owl = null, bubble = 0
+const seen = row => { const y = row.wing.top + row.y * p - scrollY; return y > -row.tall * p && y < innerHeight }
+
 function rove(clock) {
-  owl = owlAt(legs, clock)
-  for (const c of cells) if (c.on && !c.real) { const v = visits.get(c.id); if (Math.floor((clock - v) / ROUND) > Math.floor((rounded - v) / ROUND)) put(c, false) }
-  rounded = clock
+  owl = guard.at(clock, still.matches)
+  if (party) return
+  const got = guard.passed(clock, cells).filter(c => c.on && !c.real && c !== held)
+  for (const c of got) {
+    put(c, false)
+    if (got.length > 2 || !seen(c.row)) continue
+    ears.owl(c)
+    const words = guard.did(c, clock); if (words) speak(words, c.row)
+  }
 }
 function owlOn(row) {
-  if (!owl || rowOf.get(owl.floor) !== row || owl.kind === 'stairs' || owl.kind === 'lift' || owl.kind === 'desk') return null
-  const pics = frames[owl.dir > 0 ? 0 : 1][owl.step], y = row.tall - 32
-  return { torch: { x: owl.x + (owl.dir > 0 ? 24 : 7), y: y + 24, dir: owl.dir }, key: owl.x + owl.step * 1000 + owl.dir * 5000 + 1, draw(g, bx, top, bright) { g.globalAlpha = 1; g.drawImage(pics[1], bx + owl.x, top + y); if (bright > 0) { g.globalAlpha = Math.min(1, bright); g.drawImage(pics[0], bx + owl.x, top + y); g.globalAlpha = 1 } } }
+  if (!owl || owl.floor !== row.floor || (owl.kind !== 'walk' && owl.kind !== 'look') || guard.outside(owl.x)) return null
+  const [bright, dim] = frames[owl.dir > 0 ? 0 : 1][owl.step], y = row.tall - 32, { x, dir, step } = owl
+  return {
+    key: x + step * 1000 + dir * 5000 + 1, torch: { x: x + (dir > 0 ? 24 : 7), y: y + 24, dir },
+    draw(g, left, top, light) { g.globalAlpha = 1; g.drawImage(dim, left + x, top + y); if (light > 0) { g.globalAlpha = Math.min(1, light); g.drawImage(bright, left + x, top + y); g.globalAlpha = 1 } },
+  }
 }
-const whereabouts = () => {
-  const o = owlAt(legs, Date.now())
-  if (o.kind === 'desk') return "the owl's at his desk."
-  if (o.kind === 'stairs') return "the owl's on the stairs."
-  if (o.kind === 'lift') return "the owl's in the elevator."
-  return o.floor.startsWith('B') ? "the owl's in the basement." : `the owl's on ${o.floor}.`
+function speak(words, row) { says.textContent = words; row.wing.el.append(says); says.hidden = false; clearTimeout(bubble); bubble = later(() => { says.hidden = true }, 2600); follow() }
+function follow() {
+  if (says.hidden) return
+  const row = rows.find(r => r.floor === owl.floor)
+  if (!row || (owl.kind !== 'walk' && owl.kind !== 'look')) { says.hidden = true; return }
+  const x = Math.min(root.clientWidth - says.offsetWidth - 6, Math.max(6, shift + (bx + owl.x + 16) * p - says.offsetWidth / 2)), y = (row.y + row.tall - 31) * p - says.offsetHeight
+  says.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
 }
 
-// ---- eyes ----
+// ---------------------------------------------------------------- eyes
+
 function eyes(c, now) {
-  const calm = 1500 + c.own * 1500, ago = now - gaze.at
-  if (ago < calm) {
+  const beat = beatAt(now)
+  if (beat >= 0) { c.lid = steps.lids(beat); c.gx = steps.eyes(beat); c.gy = 0; return }
+  if (now - gaze.at < 1500 + c.own * 1500) {
     const dx = gaze.x - (bx + c.x + c.room.nx + 16.5), dy = gaze.y - (c.row.wing.top / p + c.row.y + c.room.ny + 14)
     c.gx = dx < -9 ? 0 : dx > 9 ? 2 : 1; c.gy = dy < -15 ? -1 : dy > 17 ? 1 : 0
   } else {
     // Back to work, which is mostly looking down.
-    const beat = Math.floor((now + c.own * 9000) / (2100 + c.own * 2600)), h = Math.imul(beat ^ Math.floor(c.own * 1e6), 0x9e3779b1) >>> 0
+    const turn = Math.floor((now + c.own * 9000) / (2100 + c.own * 2600)), h = Math.imul(turn ^ Math.floor(c.own * 1e6), 0x9e3779b1) >>> 0
     c.gx = [2, 1, 2, 0, 2, 1][h % 6]; c.gy = h % 11 < 6 ? 1 : 0
   }
   const t = now - c.blink
-  if (t > 135) { c.blink = now + (c.own * 1e4 + now) % 100 < 14 ? now + 160 : now + 1900 + ((now * 7.31 + c.own * 5e4) % 5200); c.lid = 0 }
+  if (t > 135) { c.blink = now + ((c.own * 1e4 + now) % 100 < 14 ? 160 : 1900 + (now * 7.31 + c.own * 5e4) % 5200); c.lid = 0 }
   else c.lid = t < 0 ? 0 : t < 34 || t > 98 ? 1 : 2
 }
 
-// ---- pictures ----
-const inView = w => { const a = (scrollY - w.top) / p - 6, b = a + innerHeight / p + 12; return w.rows.filter(r => r.y + r.tall > a && r.y - SLAB < b) }
-let raf = 0, nap = 0, skyDue = 0
-function wake() { if (!raf && !document.hidden) { clearTimeout(nap); nap = 0; raf = requestAnimationFrame(frame) } }
+// ---------------------------------------------------------------- pictures
+
+let raf = 0, nap = 0, skyDue = 0, deskKey = null, signKey = null, lampKey = null
+function wake() { if (!raf && !document.hidden) { clearTimeout(nap); raf = requestAnimationFrame(frame) } }
+const near = (wing, y, tall) => { const a = wing.top + y * p - scrollY; return a + tall * p > -12 && a < innerHeight + 12 }
+
+// Only the floors on the screen get looked at, and only the ones where something's changed get painted.
 function frame(now) {
   raf = 0
-  let busy = false
-  rove(Date.now())
-  for (const w of wings) for (const row of inView(w)) {
-    const o = owlOn(row)
+  const clock = Date.now(), beat = beatAt(now)
+  let busy = beat >= 0, walking = false
+  rove(clock)
+  for (const row of rows) {
+    if (!near(row.wing, row.y - SLAB, row.tall + SLAB * 2)) continue
+    const o = owlOn(row), shaking = row === cellar && now - rattled < 420
     let key = o ? o.key : 0
     for (const c of row.list) {
       eyes(c, now)
-      const ms = now - c.since, b = level(c, now), end = c.coins ? landing(c.coins.pieces.length) + 220 : 0
-      const moving = (c.on && ms < Math.max(760, end)) || (!c.on && now - c.off < 200) || now - c.ping < 330 || c.lid
-      if (moving) busy = true
-      key = (Math.imul(key, 31) + Math.round(b * 60) * 64 + c.gx * 16 + (c.gy + 1) * 4 + c.lid + (c.on && c.room.kind === 'bulb' ? swing(ms) * 4096 : 0) + (c.on && ms < end ? Math.floor(now) * 65536 : 0)) | 0
+      const ms = now - c.since, end = c.coins ? landing(c.coins.pieces.length) + 220 : 0
+      if ((c.on && ms < Math.max(760, end)) || (!c.on && now - c.off < 200) || now - c.ping < 330 || c.lid) busy = true
+      const looks = c.gx * 16 + (c.gy + 1) * 4 + c.lid, swings = c.on && c.room.kind === 'bulb' ? swing(ms) : 0, lands = c.on && ms < end ? Math.floor(now) : 0
+      key = (Math.imul(key, 31) + Math.round(level(c, now) * 60) * 64 + looks + swings * 4096 + lands * 65536) | 0
     }
-    if (key !== row.key) { row.key = key; w.scene.paint(row, now, o) }
+    if (o) walking = true
+    if (shaking) { key = now; busy = true }
+    if (key === row.key) continue
+    row.key = key
+    row.wing.scene.paint(row, now, o)
+    if (shaking) wings[1].scene.patch(bx + cellar.door.x, cellar.y, cellar.door.w, cellar.tall, g => storage(g, bx, cellar, Math.round(Math.sin(now / 21) * 1.4)))
   }
-  if (now > skyDue) { skyDue = now + 90; sky.draw(Date.now(), still.matches) }
+  fittings(now, beat)
+  follow()
+  if (now > skyDue) { skyDue = now + 90; sky.draw(clock, still.matches) }
   if (busy || now - gaze.at < 200) raf = requestAnimationFrame(frame)
-  else nap = later(70, () => { nap = 0; wake() })
+  else { clearTimeout(nap); nap = later(wake, walking ? 34 : 90) }
+}
+// The sign, the red light on the mast, and whether he's at his desk.
+function fittings(now, beat) {
+  const { scene } = wings[0], { lit: on, dark, wide, tall } = letters
+  if (near(wings[0], 0, ROOF)) {
+    const tired = !still.matches && Math.sin(now / 5300) > 0.985 && Math.floor(now / 170) % 3 === 0
+    const key = on.map((l, k) => +(beat >= 0 ? steps.letters(beat, k, on.length) : !(tired && k === on.length - 2))).join('')
+    if (key !== signKey) { signKey = key; scene.patch(roofAt.x - 1, roofAt.y, wide + 2, tall, g => dark.forEach((l, k) => { if (key[k] === '0') g.drawImage(l.picture, roofAt.x + l.x, roofAt.y) })) }
+    const { x, y } = roofAt.beacon, lamp = still.matches || now % 2400 < 900
+    if (lamp !== lampKey) {
+      lampKey = lamp
+      scene.patch(x - 2, y - 2, 5, 5, g => { if (!lamp) return; g.fillStyle = 'rgba(255,74,54,.22)'; g.fillRect(x - 1, y - 2, 3, 5); g.fillRect(x - 2, y - 1, 5, 3); g.fillStyle = '#ff5a42'; g.fillRect(x, y, 1, 1) })
+    }
+  }
+  const top = plans.up.lobby, there = owl.kind === 'desk'
+  if (there !== deskKey && near(wings[0], top, LOBBY)) {
+    deskKey = there
+    scene.patch(bx + OWLDESK.x - 1, top + 1, 47, LOBBY - 1, g => { if (there) { g.drawImage(frames[1][0][0], bx + OWLDESK.x + 9, top + OWLDESK.y - 23); counter(g, bx, top, true) } })
+  }
 }
 
-const caption = makeCaption({ box: $('caption'), live: $('live'), button: $('open'), idle: whereabouts })
-lay(); caption.idle(); setInterval(() => caption.idle(), 1000)
-for (const c of cells) { change(c, 0); put(c, false) }
-addEventListener('scroll', climb, { passive: true })
-let last = root.clientWidth
-addEventListener('resize', () => { if (root.clientWidth !== last || root.classList.contains('big')) { last = root.clientWidth; lay(); wake() } })
-document.fonts?.ready.then(() => { lay(); wake() })
-document.addEventListener('visibilitychange', wake)
+// ---------------------------------------------------------------- the money
 
-// The money. Without it the lights still work.
-try {
-  const now = await read('data/now.json', { cache: 'no-cache' })
-  for (const c of cells) { const v = now.coins[c.id]; if (v) { change(c, centsOf(v.sol, now.solUsd)); if (v.lastOther && Date.now() - Date.parse(v.lastOther) < 86400000) { c.real = true; put(c, true) } } }
-} catch (e) { console.info('no change today', e.message) }
-wake()
+const tin = makeTin($('tin'), ears, () => still.matches)
+let money = null, asked = -1e9
+async function count() {
+  asked = Date.now()
+  try { money = await read('data/now.json', { cache: 'no-cache' }) } catch { return }
+  for (const c of cells) {
+    const v = money.coins?.[c.id]
+    if (!v) continue
+    change(c, centsOf(v.sol, money.solUsd)); c.row.key = null
+    c.real = !!v.lastOther && Date.now() - Date.parse(v.lastOther) < DAY
+    if (c.real && !c.on) { const now = performance.now(); put(c, true, now - 5000); c.blink = now + 900 + c.own * 3000 }
+  }
+  layTin(); file.again(); wake()
+}
+// Every curve put together, in cash. The one with a pool isn't in here. It has a line of its own.
+function layTin() {
+  const curves = staff.staff.filter(s => s.kind === 'curve'), got = curves.map(s => money?.coins?.[s.id]).filter(Boolean), priced = got.length && money.solUsd > 0
+  const cents = priced ? centsOf(got.reduce((sum, v) => sum + v.sol, 0), money.solUsd) : 0, lines = []
+  tin.lay(cents, wings[0].canvas.width); size($('tin'))
+  if (priced) {
+    lines.push(`${cash(cents)}. that's everything in ${got.length === curves.length ? `all ${inWords(got.length)}` : `the ${inWords(got.length)} we could read`}, put together.`)
+    for (const s of staff.staff) if (s.kind === 'pool' && money.coins[s.id]) lines.push(`${s.name}'s pool has ${cash(centsOf(money.coins[s.id].sol, money.solUsd))} in it. that isn't in the tin. it's on the desk in the corner office.`)
+    lines.push(`counted at ${readAt(Date.parse(money.read))}.`)
+  } else lines.push("we couldn't count it just now. we'll look again in a bit.")
+  $('tin-says').replaceChildren(...lines.map(textContent => make('p', { textContent })))
+}
+if ('IntersectionObserver' in window) new IntersectionObserver((list, me) => { if (tin.pieces.length && list.some(s => s.isIntersecting)) { tin.drop(); me.disconnect() } }, { threshold: 0.6 }).observe($('tin'))
+
+// ---------------------------------------------------------------- good evening
+
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) $('with').textContent = 'mouse'
+$('board').open = false
+keepStill(still.matches); still.addEventListener?.('change', () => { keepStill(still.matches); wake() })
+rove(Date.now()); lay(); caption.idle(); setInterval(() => caption.idle(), 1000)
+addEventListener('scroll', climb, { passive: true })
+// A phone's address bar comes and goes. That isn't a new size.
+const measure = () => `${root.clientWidth} ${big ? innerHeight : ''}`
+let last = measure()
+addEventListener('resize', () => { if (measure() !== last) { lay(); last = measure() } })
+document.fonts?.ready.then(() => { lay(); if (held) bring(held, true) })
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; wake(); if (Date.now() - asked > HALF_HOUR) count() })
+setInterval(count, HALF_HOUR)
+if (hashed()) route(true)
+later(nudge, 5000)
+await count()
+
+// While nobody's doing anything, get the pictures and the sounds ready, a little at a time.
+const jobs = cells.map(c => () => lit(c)), sounds = ready()
+function potter() {
+  const until = performance.now() + 5
+  while (performance.now() < until) { if (jobs.length) jobs.shift()(); else if (sounds.next().done) return }
+  later(potter, 24)
+}
+potter()

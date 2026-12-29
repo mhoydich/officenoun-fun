@@ -13,9 +13,11 @@ const hertz = m => 440 * 2 ** ((m - 69) / 12)
 
 // Struck glass: one clear note that drops quickly and then hangs, a little of the octave, and a tick of something
 // higher that's gone at once. Each line is how high, how loud, how long.
+const RATE = 44100
+const quiet = (n, rate) => new AudioBuffer({ length: Math.max(1, n), numberOfChannels: 1, sampleRate: rate })
 const GLASS = [[1, 0.56, 1], [1.0013, 0.13, 0.9], [1, 0.42, 0.2], [2.004, 0.17, 0.42], [2.76, 0.12, 0.17], [5.41, 0.085, 0.055], [8.95, 0.03, 0.022]]
-function glass(ctx, midi) {
-  const rate = 24000, f = hertz(midi), long = clamp(2.5 * (440 / f) ** 0.42, 1.2, 3.4), n = Math.floor(rate * long * 1.15), buf = ctx.createBuffer(1, n, rate), d = buf.getChannelData(0)
+function glass(midi) {
+  const rate = 24000, f = hertz(midi), long = clamp(2.5 * (440 / f) ** 0.42, 1.2, 3.4), n = Math.floor(rate * long * 1.15), buf = quiet(n, rate), d = buf.getChannelData(0)
   // Little speakers can't do the bottom octave, so low notes lean on their overtones.
   const low = clamp((60 - midi) / 20)
   for (const [ratio, loud, life] of GLASS) {
@@ -31,8 +33,8 @@ function glass(ctx, midi) {
 }
 
 // Something small being hit: a few short rings and a puff of noise. hits are [when, how hard].
-function knock(ctx, roll, { hits, rings, noise, dull = 0.4, long }) {
-  const rate = ctx.sampleRate, n = Math.floor(rate * long), buf = ctx.createBuffer(1, n, rate), d = buf.getChannelData(0)
+function knock({ hits, rings, noise, dull = 0.4, long }) {
+  const rate = RATE, n = Math.floor(rate * long), buf = quiet(n, rate), d = buf.getChannelData(0)
   for (const [at, hard] of hits) {
     const from = Math.floor(at * rate)
     for (const [f, loud, life] of rings) { const w = 2 * Math.PI * f * (0.965 + roll() * 0.07) / rate, turn = roll() * 0.6, a = hard * loud * (0.75 + roll() * 0.5); for (let i = 0; i + from < n; i++) { const e = Math.exp(-i / (life * rate)); if (e < 0.001) break; d[i + from] += a * e * Math.sin(w * i + turn) } }
@@ -45,8 +47,39 @@ function knock(ctx, roll, { hits, rings, noise, dull = 0.4, long }) {
   return buf
 }
 
-export function makeSound(ctx, { to = ctx.destination, seed = 1962, loud = 0.42 } = {}) {
-  const roll = dice(seed), panes = new Map(), kits = {}, ringing = []
+// ---- the box of things to hit ----
+const roll = dice(1962), panes = new Map(), kits = new Map()
+const wood = low => () => ({ long: 0.085, dull: 0.55, hits: [[0, 0.5 + roll() * 0.25], [0.0085 + roll() * 0.0065, 1]], rings: [[640 * low, 0.8, 0.0062], [1210 * low, 0.62, 0.0044], [2380 * low, 0.36, 0.0024], [310 * low, 0.5, 0.008]], noise: [1.1, 0.0011] })
+const metal = (f, life) => () => ({ long: 0.3, dull: 0.8, hits: [[0, 1], [0.021 + roll() * 0.012, 0.36], [0.047 + roll() * 0.02, 0.14]], rings: [[f, 1, life], [f * 1.62, 0.62, life * 0.7], [f * 2.31, 0.34, life * 0.42]], noise: [0.25, 0.0008] })
+// What it's called, how many different ones there are, and how to make one.
+const BOX = {
+  on: [14, wood(1)], off: [8, wood(0.78)], deep: [6, wood(0.56)],
+  c25: [4, metal(3150, 0.05)], c10: [4, metal(5150, 0.036)], c5: [4, metal(3700, 0.03)], c1: [4, metal(4250, 0.017)],
+  note: [5, () => ({ long: 0.09, dull: 0.2, hits: [[0, 0.6], [0.012 + roll() * 0.01, 1]], rings: [], noise: [1, 0.009] })],
+  wad: [4, () => ({ long: 0.12, dull: 0.12, hits: [[0, 1]], rings: [[132, 1, 0.02], [205, 0.5, 0.014]], noise: [0.9, 0.006] })],
+  thud: [3, () => ({ long: 0.25, dull: 0.06, hits: [[0, 1], [0.031, 0.3]], rings: [[86, 1, 0.04], [171, 0.5, 0.03], [402, 0.18, 0.02]], noise: [0.7, 0.008] })],
+  sheet: [3, () => ({ long: 0.35, dull: 0.35, hits: [[0, 0.35], [0.045, 0.6], [0.11, 1], [0.19, 0.4]], rings: [], noise: [1, 0.026] })],
+}
+// Any one of them, and never the one you just heard.
+function pick(name) {
+  const [count, recipe] = BOX[name]
+  if (!kits.has(name)) kits.set(name, { list: [], last: -1 })
+  const k = kits.get(name)
+  let i = Math.floor(roll() * count)
+  if (i === k.last) i = (i + 1) % count
+  k.last = i
+  return (k.list[i] ||= knock(recipe()))
+}
+const PANE = 5     // one pane does for the notes either side of it
+function pane(midi) { if (!panes.has(midi)) panes.set(midi, glass(midi)); return panes.get(midi) }
+// Makes them ahead of time, one at a time, so nobody waits for one. Call it until it says it's done.
+export function* ready() {
+  for (const name of ['on', 'c25', 'c1', 'c10', 'c5', 'deep', 'note', 'sheet', 'off', 'wad', 'thud']) for (let i = 0; i < BOX[name][0]; i++) { pick(name); yield }
+  for (const m of [75, 70, 80, 65, 85, 60, 90, 95, 55, 50, 45]) { pane(m); yield }
+}
+
+export function makeSound(ctx, { to = ctx.destination, loud = 0.42 } = {}) {
+  const ringing = []
   // Everything goes through one small room, then a hand on the volume that never lets it get away.
   const out = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(), hall = ctx.createConvolver(), press = ctx.createDynamicsCompressor(), cap = ctx.createWaveShaper()
   hall.normalize = false; hall.buffer = room()
@@ -65,9 +98,6 @@ export function makeSound(ctx, { to = ctx.destination, seed = 1962, loud = 0.42 
     }
     return buf
   }
-  const kit = (name, count, recipe) => (kits[name] ||= Array.from({ length: count }, () => knock(ctx, roll, recipe())))
-  const pick = list => list[Math.floor(roll() * list.length)]
-
   function play(buf, at, { gain = 1, rate = 1, pan = 0, room = 0.2, tone = 0 }) {
     const s = ctx.createBufferSource(), g = ctx.createGain(); let end = g
     s.buffer = buf; s.playbackRate.value = rate; g.gain.setValueAtTime(gain, at)
@@ -87,9 +117,8 @@ export function makeSound(ctx, { to = ctx.destination, seed = 1962, loud = 0.42 
       if (v.until < at) { ringing.splice(i, 1); continue }
       if (gap < 2 || gap === 13 || (gap === 2 && Math.min(v.midi, midi) < 70) || ringing.length - i > 22) { v.g.gain.cancelScheduledValues(at); v.g.gain.setTargetAtTime(0, at, gap ? 0.08 : 0.03); v.s.stop(at + 0.5); ringing.splice(i, 1) }
     }
-    const near = Math.round(midi / 5) * 5
-    if (!panes.has(near)) panes.set(near, glass(ctx, near))
-    const v = play(panes.get(near), at, { gain, rate: 2 ** ((midi - near) / 12 + (cents + (roll() - 0.5) * 3) / 1200), pan, room, tone: old ? 2400 : 0 })
+    const near = Math.round(midi / PANE) * PANE
+    const v = play(pane(near), at, { gain, rate: 2 ** ((midi - near) / 12 + (cents + (roll() - 0.5) * 3) / 1200), pan, room, tone: old ? 2400 : 0 })
     ringing.push({ ...v, midi, until: at + 3 })
     return v
   }
@@ -98,13 +127,11 @@ export function makeSound(ctx, { to = ctx.destination, seed = 1962, loud = 0.42 
   // The more there is going on, the softer each one is.
   function polite(at) { crowd = crowd * Math.exp(-Math.max(0, at - crowdAt) / 0.5) + 1; crowdAt = at; return 1 / Math.sqrt(1 + crowd * 0.16) }
 
-  const wood = (low = 1) => ({ long: 0.085, dull: 0.55, hits: [[0, 0.5 + roll() * 0.25], [0.0085 + roll() * 0.0065, 1]], rings: [[640 * low, 0.8, 0.0062], [1210 * low, 0.62, 0.0044], [2380 * low, 0.36, 0.0024], [310 * low, 0.5, 0.008]], noise: [1.1, 0.0011] })
   const me = {
     ctx, out,
     // The switch going over. on is the light, not the lever.
     click(on, at = ctx.currentTime, { pan = 0, gain = 1, deep = false } = {}) {
-      const list = deep ? kit('deep', 6, () => wood(0.56)) : on ? kit('on', 14, () => wood(1)) : kit('off', 8, () => wood(0.78))
-      play(pick(list), at, { gain: gain * (deep ? 0.15 : 0.11) * (0.82 + roll() * 0.36), rate: 0.93 + roll() * 0.14, pan, room: 0.12 })
+      play(pick(deep ? 'deep' : on ? 'on' : 'off'), at, { gain: gain * (deep ? 0.17 : 0.14) * (0.82 + roll() * 0.36), rate: 0.93 + roll() * 0.14, pan, room: 0.12 })
     },
     // Somebody's window. place counts from the left. soft is for one that was already lit.
     note(floor, place, count, { at = ctx.currentTime, pan = 0, soft = false } = {}) {
@@ -119,14 +146,12 @@ export function makeSound(ctx, { to = ctx.destination, seed = 1962, loud = 0.42 
     floor(floor, at = ctx.currentTime) { (CHORDS[floor] || []).forEach((m, i, all) => ring(m, at + 0.02 + i * 0.045, { gain: 0.085, pan: (i / Math.max(1, all.length - 1) - 0.5) * 0.7, old: floor[0] === 'B', cents: floor === '13' ? -38 : 0 })) },
     // Change landing. v is what it's worth, in cents.
     coin(v, at, { pan = 0, gain = 1 } = {}) {
-      if (v >= 10000 && gain > 1) { play(pick(kit('wad', 4, () => ({ long: 0.12, dull: 0.12, hits: [[0, 1]], rings: [[132, 1, 0.02], [205, 0.5, 0.014]], noise: [0.9, 0.006] }))), at, { gain: 0.12, pan, rate: 0.9 + roll() * 0.2 }); return }
-      if (v >= 100) { play(pick(kit('paper', 5, () => ({ long: 0.09, dull: 0.2, hits: [[0, 0.6], [0.012 + roll() * 0.01, 1]], rings: [], noise: [1, 0.009] }))), at, { gain: 0.035 * gain, pan, rate: 0.85 + roll() * 0.3 }); return }
-      const [f, life, quiet] = { 25: [3150, 0.05, 1], 10: [5150, 0.036, 0.8], 5: [3700, 0.03, 0.85], 1: [4250, 0.017, 0.8] }[v]
-      const list = kit('c' + v, 4, () => ({ long: 0.3, dull: 0.8, hits: [[0, 1], [0.021 + roll() * 0.012, 0.36], [0.047 + roll() * 0.02, 0.14]], rings: [[f, 1, life], [f * 1.62, 0.62, life * 0.7], [f * 2.31, 0.34, life * 0.42]], noise: [0.25, 0.0008] }))
-      play(pick(list), at, { gain: 0.024 * quiet * gain * (0.75 + roll() * 0.5), rate: 0.96 + roll() * 0.08, pan, room: 0.25 })
+      if (v >= 10000 && gain > 1) play(pick('wad'), at, { gain: 0.12, pan, rate: 0.9 + roll() * 0.2 })
+      else if (v >= 100) play(pick('note'), at, { gain: 0.035 * gain, pan, rate: 0.85 + roll() * 0.3 })
+      else play(pick('c' + v), at, { gain: 0.024 * { 25: 1, 10: 0.8, 5: 0.85, 1: 0.8 }[v] * gain * (0.75 + roll() * 0.5), rate: 0.96 + roll() * 0.08, pan, room: 0.25 })
     },
-    thud(at = ctx.currentTime, { pan = 0 } = {}) { play(pick(kit('thud', 3, () => ({ long: 0.25, dull: 0.06, hits: [[0, 1], [0.031, 0.3]], rings: [[86, 1, 0.04], [171, 0.5, 0.03], [402, 0.18, 0.02]], noise: [0.7, 0.008] }))), at, { gain: 0.22, pan, room: 0.6 }) },
-    paper(at = ctx.currentTime) { play(pick(kit('sheet', 3, () => ({ long: 0.35, dull: 0.35, hits: [[0, 0.35], [0.045, 0.6], [0.11, 1], [0.19, 0.4]], rings: [], noise: [1, 0.026] }))), at, { gain: 0.045, room: 0.2 }) },
+    thud(at = ctx.currentTime, { pan = 0 } = {}) { play(pick('thud'), at, { gain: 0.22, pan, room: 0.6 }) },
+    paper(at = ctx.currentTime) { play(pick('sheet'), at, { gain: 0.045, room: 0.2 }) },
     ring,
     // Eight seconds of tune, for when every light's on. Returns when each thing happens, so the lights can keep time.
     show(at = ctx.currentTime) { return tune(at) },
@@ -151,7 +176,7 @@ export function makeSound(ctx, { to = ctx.destination, seed = 1962, loud = 0.42 
 // The tune the building knows. A beat's a bit under half a second, and there are sixteen of them and a last one.
 const BEAT = 60 / 124
 const song = () => {
-  const lead = [], bass = [], chords = [], clicks = [], beats = []
+  const lead = [], bass = [], chords = [], clicks = []
   const tuneful = [
     [0, 81], [0.5, 86], [1, 90, 1.1], [2, 88], [2.5, 86], [3, 85, 1.1],
     [4, 83], [4.5, 85], [5, 86, 1.1], [6, 81], [7, 78],
@@ -164,7 +189,6 @@ const song = () => {
   under.forEach(([m, c], i) => { bass.push([i * 2 * BEAT, m + 12]); bass.push([(i * 2 + 1) * BEAT, m + 19 > 62 ? m + 12 : m + 19]); chords.push([(i * 2 + 0.5) * BEAT, c]); chords.push([(i * 2 + 1.5) * BEAT, c]) })
   bass.push([16 * BEAT, 50]); chords.push([16 * BEAT, [62, 66, 69, 74]])
   for (let b = 0; b < 16; b += 0.5) clicks.push([b * BEAT, b % 1 ? 1 : 0.6])
-  for (let b = 0; b <= 16; b++) beats.push(b * BEAT)
-  return { lead, bass, chords, clicks, beats, long: 16 * BEAT + 1.6 }
+  return { lead, bass, chords, clicks, beat: BEAT, long: 16 * BEAT + 1.6 }
 }
 export const SCORE = song()

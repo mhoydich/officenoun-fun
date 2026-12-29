@@ -4,6 +4,8 @@ import { SLAB, WIDE } from './plan.js'
 import { furnish, litRoom, screenRoom, spill } from './rooms.js'
 import { layOut, put } from './money.js'
 import { fall, rise, screen, swing, unwell } from './lights.js'
+import { bright } from './dance.js'
+import { SCORE } from './sound.js'
 
 const DIM = [124, 132, 164], INKY = [9, 10, 18]
 const DROP = 150          // how long a coin takes to come down
@@ -18,8 +20,14 @@ export function cell(spot, row, person, head, eyes) {
     on: false, real: false, since: -1e9, off: -1e9, ping: -1e9, blink: 0, gx: 1, gy: 0, lid: 0, coins: null, seen: new Map() }
 }
 
+// When every light's on they get to dance. This is when they started, and where the beat's got to.
+let began = 0
+export const dance = at => { began = at }
+export const beatAt = now => began ? (now - began) / 1000 / SCORE.beat : -1
+
 // However bright a window is right now.
 export function level(c, now) {
+  if (began && c.on) return bright(beatAt(now), c.row.index, c.place, (c.x + c.w / 2) / WIDE)
   if (!c.on) return fall(c.room.kind, now - c.off) * (now - c.off < 400 ? 1 : 0)
   let b = rise(c.room.kind, now - c.since, c.own)
   if (c.row.floor === '13' && now - c.since > 400) b *= unwell(now)
@@ -32,7 +40,7 @@ const picture = (c, key, make) => { if (!c.seen.has(key)) c.seen.set(key, make()
 export function lit(c, sway = 0) { return picture(c, sway, () => litRoom(c.room, c.head, sway)) }
 
 export function change(c, cents) {
-  const room = c.w - (c.w < 40 ? 10 : 16)
+  const room = c.w > 100 ? c.w - c.room.nx - 42 : c.w - (c.w < 40 ? 10 : 16)
   c.coins = cents > 0 ? layOut(cents, room) : null
   c.seen.delete('desk')
 }
@@ -51,7 +59,11 @@ export function makeScene(canvas, rows, bx, shell) {
   g.imageSmoothingEnabled = false
   const [base, b] = sheet(canvas.width, canvas.height)
   shell(b)
-  for (const row of rows) for (const c of row.list) { b.globalAlpha = 0.5; b.drawImage(c.eyes, bx + c.x + c.room.nx, row.y + c.room.ny); b.globalAlpha = 1 }
+  // In the dark there's nothing to see of anybody but their glasses.
+  for (const row of rows) for (const c of row.list) {
+    b.globalAlpha = 0.5; b.drawImage(c.eyes, bx + c.x + c.room.nx, row.y + c.room.ny); b.globalAlpha = 1
+    if (c.room.special?.dark) { b.save(); b.translate(bx + c.x, row.y); c.room.special.dark(b); b.restore() }
+  }
   g.drawImage(base, 0, 0)
   const [spare, sg] = sheet(WIDE, 48)
 
@@ -102,13 +114,19 @@ export function makeScene(canvas, rows, bx, shell) {
 
   return {
     canvas, rows, bx, base, g,
+    // Puts a corner of the picture back the way it was, and lets somebody draw over it.
+    patch(x, y, w, h, over) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.clearRect(x, y, w, h); g.drawImage(base, x, y, w, h, x, y, w, h); over?.(g); g.restore() },
     paint(row, now, owl) {
       const i = rows.indexOf(row), y = row.y - SLAB, h = row.tall + SLAB * 2
       g.save(); g.beginPath(); g.rect(bx - 1, y, WIDE + 2, h); g.clip()
       g.clearRect(bx - 1, y, WIDE + 2, h); g.drawImage(base, bx - 1, y, WIDE + 2, h, bx - 1, y, WIDE + 2, h)
       const torch = owl && owl.torch
       for (const c of row.list) window(c, row.y, now, torch)
-      if (owl) for (const c of row.list) { g.save(); g.beginPath(); g.rect(bx + c.x, row.y, c.w, row.tall); g.clip(); owl.draw(g, bx, row.y, level(c, now)); g.restore() }
+      if (owl) for (const c of [...row.list, ...(row.door ? [row.door] : [])]) {
+        g.save(); g.beginPath(); g.rect(bx + c.x, row.y, c.w, row.tall); g.clip()
+        if (c === row.door) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.34; g.drawImage(cone(torch.dir), bx + torch.x - (torch.dir > 0 ? 0 : CONE.w), row.y + torch.y - 24); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1 }
+        owl.draw(g, bx, row.y, c === row.door ? 0 : level(c, now)); g.restore()
+      }
       g.globalCompositeOperation = 'lighter'
       for (const r of [rows[i - 1], row, rows[i + 1]]) if (r) for (const c of r.list) {
         const v = Math.min(1.25, level(c, now) + (c.on && c.room.kind === 'laptop' && now - c.since < 330 ? 0.15 : 0))

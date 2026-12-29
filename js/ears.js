@@ -1,5 +1,6 @@
 // Stands between the building and the sound. Nothing plays until somebody's touched the page,
 // and nothing plays at all if they've said no.
+import { sheet, stamp } from './paint.js'
 import { WIDE } from './plan.js'
 import { makeSound } from './sound.js'
 
@@ -7,10 +8,17 @@ const KEPT = 'sound'
 const recall = () => { try { return localStorage.getItem(KEPT) !== 'off' } catch { return true } }
 const keep = on => { try { localStorage.setItem(KEPT, on ? 'on' : 'off') } catch {} }
 
+const HORN = ['...#', '..##', '####', '####', '####', '####', '####', '..##', '...#']
+const WAVES = ['', '...#', '.#..#', '..#.#', '..#.#', '..#.#', '.#..#', '...#'], CROSS = ['', '', '.#...#', '..#.#', '...#', '..#.#', '.#...#']
+
 export function makeEars(button) {
   let ctx = null, sound = null, wanted = recall(), last = null, lastAt = -1e9, woken = false
-  const words = button.querySelector('span')
-  const show = () => { button.setAttribute('aria-pressed', String(wanted)); button.classList.toggle('off', !wanted); words.textContent = wanted ? 'sound on' : 'sound off' }
+  const words = button.querySelector('span'), [horn, ink] = sheet(10, 9)
+  button.querySelector('i').append(horn)
+  function show() {
+    button.setAttribute('aria-pressed', String(wanted)); words.textContent = wanted ? 'sound on' : 'sound off'
+    ink.clearRect(0, 0, 10, 9); stamp(ink, 0, 0, HORN, { '#': '#fbf1dc' }); stamp(ink, 4, 0, wanted ? WAVES : CROSS, { '#': wanted ? '#ffd98a' : '#8f88a0' })
+  }
   show()
 
   // A phone only lets a page make a noise once a finger's lifted. So this runs on every lift, tap and key.

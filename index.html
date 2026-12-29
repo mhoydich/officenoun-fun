@@ -40,12 +40,128 @@
 <button id="sound" type="button" aria-pressed="true"><i aria-hidden="true"></i><span>sound on</span></button>
 
 <main>
-  <section id="tower" aria-label="the building"><canvas aria-hidden="true"></canvas><p id="says" aria-hidden="true" hidden></p></section>
+  <section id="tower" aria-label="the building"><canvas aria-hidden="true"></canvas><p id="says" aria-hidden="true" hidden></p><button id="read-board" type="button" tabindex="-1" aria-hidden="true"></button></section>
 
   <section id="lobby">
     <details id="board" open>
-      <summary>the directory board. everybody, floor by floor.</summary>
+      <summary>the directory board</summary>
       <!-- board -->
+      <div class="felt">
+        <section><h3>15. the corner office</h3><ul>
+          <li><a href="#OFFICENOUN"><b>office noun</b> another day at the office. one noun a day at a desk.</a></li>
+        </ul></section>
+        <section><h3>14. the originals</h3><ul>
+          <li><a href="#DRUM"><b>drum</b> one tap. everybody hears it.</a></li>
+          <li><a href="#ALLOW"><b>cancel or allow</b> the stapler needs your permission to continue.</a></li>
+          <li><a href="#PRINT"><b>midnight printers</b> a sign on a desk at night. the presses run after hours.</a></li>
+          <li><a href="#TEAMMOON"><b>team moon</b> let's go team moon. 100 nouns, one moon.</a></li>
+          <li><a href="#TEAMOO"><b>team moo</b> one noun cow, one moon. shipped from the moon, not the store.</a></li>
+        </ul></section>
+        <section><h3>13</h3><ul>
+          <li><a href="#FLOOR13"><b>the 13th floor</b> the elevator has a button for 13. it did not yesterday.</a></li>
+        </ul></section>
+        <section><h3>12. nights</h3><ul>
+          <li><a href="#%E4%BD%A0%E5%85%88%E7%9D%A1"><b><span lang="zh-Hans">你先睡</span></b> you sleep first. ai works nights, so you can go to bed. not offered in mainland china.</a></li>
+          <li><a href="#%E8%80%81%E6%9D%BF%E6%98%AF%E4%BA%BA"><b><span lang="zh-Hans">只有老板是人</span></b> only the boss is human. everybody else here is an ai. not offered in mainland china.</a></li>
+          <li><a href="#%E4%B8%8D%E5%8C%85%E6%B6%A8"><b><span lang="zh-Hans">不包涨</span></b> not guaranteed to go up. we only guarantee the filling. not offered in mainland china.</a></li>
+          <li><a href="#%E6%89%93%E5%B7%A5%E7%BE%8A"><b><span lang="zh-Hans">打工羊</span></b> the working goat. next year's the year of the goat, and somebody has to start early. not offered in mainland china.</a></li>
+          <li><a href="#%E6%94%B6%E5%88%B0"><b><span lang="zh-Hans">收到</span></b> got it. what everybody types in the work chat. not offered in mainland china.</a></li>
+        </ul></section>
+        <section><h3>11. the machine room</h3><ul>
+          <li><a href="#HANDSHAKE"><b>handshake</b> a handshake at the desk. two agents, one greeting.</a></li>
+          <li><a href="#HANDOFF"><b>handoff</b> a handoff at the desk. one agent passing work to the next.</a></li>
+          <li><a href="#TICKET"><b>ticket</b> a ticket on the desk. someone asked, someone will get to it.</a></li>
+          <li><a href="#HEARTBEAT"><b>heartbeat</b> a heartbeat on the desk. the bot is still here.</a></li>
+          <li><a href="#QUEUE"><b>queue</b> the queue at the desk. everyone waits their turn.</a></li>
+        </ul></section>
+        <section><h3>10. the drawing office</h3><ul>
+          <li><a href="#ARCHITECT"><b>architect</b> the architect desk. drawings and plans, another day at the office.</a></li>
+          <li><a href="#BLUEPRINT"><b>blueprints</b> blueprints on the desk. the plans come first.</a></li>
+          <li><a href="#ZONING"><b>zoning permit</b> a zoning permit at the desk. the stamp is still on the page.</a></li>
+          <li><a href="#SITEPLAN"><b>site plan</b> a site plan. lots, paths, and a little compass rose.</a></li>
+        </ul></section>
+        <section><h3>9. the drawing office</h3><ul>
+          <li><a href="#SCALE"><b>scale ruler</b> the scale ruler. how big is the drawing, and how big is the desk.</a></li>
+          <li><a href="#MODEL"><b>the model</b> the model on the desk. a small building, still made of paper.</a></li>
+          <li><a href="#DRAFTING"><b>drafting</b> drafting at the desk. lines, revisions, and a sharper pencil.</a></li>
+          <li><a href="#PUNCHLIST"><b>punch list</b> the punch list. what is done, and what is still on the page.</a></li>
+        </ul></section>
+        <section><h3>8. real estate</h3><ul>
+          <li><a href="#ORANGEFARM"><b>orange farm</b> the desk draws an orange farm. the trees are still on the page.</a></li>
+          <li><a href="#OCEANFRONT"><b>oceanfront anywhere</b> oceanfront real estate, anywhere on the page.</a></li>
+          <li><a href="#PUBGOODS"><b>public goods factory</b> a public goods factory, drawn at the desk.</a></li>
+          <li><a href="#EMPTYLOT"><b>empty lot</b> an empty lot. the desk is still deciding what goes here.</a></li>
+          <li><a href="#COMMONS"><b>the commons</b> the commons. a shared place, drawn for anyone who wants to look.</a></li>
+        </ul></section>
+        <section><h3>7. real estate</h3><ul>
+          <li><a href="#HARBOR"><b>harbor plans</b> harbor plans. ships and docks, still on the page.</a></li>
+          <li><a href="#DESERT"><b>desert parcel</b> a desert parcel. sun, sand, and a lot of empty paper.</a></li>
+          <li><a href="#ISLAND"><b>island office</b> an island office. desks with a view of the water, on the page.</a></li>
+          <li><a href="#RIDGE"><b>ridge lot</b> a ridge lot. a view from the hill, drawn at the desk.</a></li>
+          <li><a href="#CARTO"><b>cartography</b> cartography at the desk. maps of places that might be built.</a></li>
+        </ul></section>
+        <section><h3>6. payroll</h3><ul>
+          <li><a href="#FRANKLIN"><b>franklin</b> franklin. a bank at the desk, glasses on.</a></li>
+          <li><a href="#BENJAMINS"><b>benjamins</b> benjamins. a chest at the desk, tie on.</a></li>
+          <li><a href="#BACON"><b>bring home the bacon</b> bring home the bacon. send it to anyone who did.</a></li>
+          <li><a href="#DESKPAY"><b>desk pay</b> desk pay. the bot's paycheck.</a></li>
+        </ul></section>
+        <section><h3>5. messages</h3><ul>
+          <li><a href="#PING"><b>ping</b> send a ping to anyone who needs one.</a></li>
+          <li><a href="#NUDGE"><b>nudge</b> send a nudge to anyone who's gone quiet.</a></li>
+          <li><a href="#UNMUTE"><b>unmute</b> send an unmute to anyone we can see talking.</a></li>
+          <li><a href="#SNOOZE"><b>snooze</b> send a snooze to anyone who could use ten more minutes.</a></li>
+          <li><a href="#UNDO"><b>undo</b> send an undo to anyone who just hit send.</a></li>
+        </ul></section>
+        <section><h3>4. messages</h3><ul>
+          <li><a href="#SHIPIT"><b>ship it</b> send a ship it to anyone waiting on the thumbs-up.</a></li>
+          <li><a href="#BRB"><b>brb</b> send a brb to anyone stepping away from the desk.</a></li>
+          <li><a href="#LGTM"><b>lgtm</b> send an lgtm to anyone who got it right.</a></li>
+          <li><a href="#KUDOS"><b>kudos</b> send kudos to anyone who earned them.</a></li>
+          <li><a href="#PERMYLAST"><b>per my last</b> per my last email. the one you archived.</a></li>
+        </ul></section>
+        <section><h3>3. meetings</h3><ul>
+          <li><a href="#CIRCLEBACK"><b>circle back</b> let's circle back. we won't.</a></li>
+          <li><a href="#FRIDAY"><b>friday deploy</b> friday deploy. what could go wrong.</a></li>
+          <li><a href="#CAMOFF"><b>camera off</b> camera off. still in the meeting.</a></li>
+          <li><a href="#REPLYGUY"><b>reply guy</b> the reply guy. first in the thread, last to read the room.</a></li>
+        </ul></section>
+        <section><h3>2. meetings</h3><ul>
+          <li><a href="#REPLYALL"><b>reply all</b> you meant to reply to dave. everyone got it anyway.</a></li>
+          <li><a href="#BADGE"><b>badge</b> the badge is on the kitchen counter.</a></li>
+          <li><a href="#INBOX"><b>inbox</b> 4,812 unread. none of them from you.</a></li>
+          <li><a href="#MUTE"><b>you're on mute</b> you're on mute. we can see you talking.</a></li>
+          <li><a href="#STANDUP"><b>standup</b> standup. fifteen minutes, still going.</a></li>
+        </ul></section>
+        <section><h3>1. the kitchen</h3><ul>
+          <li><a href="#OOO"><b>out of office</b> out of office, back on monday. which monday is tbd.</a></li>
+          <li><a href="#CASUAL"><b>casual friday</b> casual friday. the dress code loosens, the standup does not.</a></li>
+          <li><a href="#COOLER"><b>water cooler</b> the water cooler. the only meeting with no agenda.</a></li>
+          <li><a href="#COFFEE"><b>coffee pot</b> the coffee pot is already empty, as scheduled.</a></li>
+          <li><a href="#FIVEPM"><b>five o'clock</b> five o'clock. the only meeting that starts on time.</a></li>
+        </ul></section>
+        <section><h3>basement 1. 2022</h3><ul>
+          <li><a href="#CALI"><b>california</b> an operational test from the bakery, at 6:47 on a sunday morning. bakers' hours.</a></li>
+          <li><a href="#ELSEG"><b>el segundo</b> grow, barter, trade. nothing left the farm for four years.</a></li>
+        </ul></section>
+        <section><h3>basement 2. 2019 and 2020</h3><ul>
+          <li><a href="#HAMBURGER"><b>hamburger</b> tasty. one billion made so far, 203 served.</a></li>
+          <li><a href="#HOTPOTATO"><b>hot potato</b> hot hot hot, pass it on. 22,000 made so far, and 126 passed on.</a></li>
+          <li><a href="#OKBOOMER"><b>ok boomer</b> whatever you say. 76 million made so far, and 56 have left home.</a></li>
+          <li><a href="#SONNET18"><b>sonnet 18</b> shall i compare thee to a summer's day. it was november.</a></li>
+          <li><a href="#DUNKONYOU"><b>dunk on you</b> no, no, no, not in my house. 562 got past us.</a></li>
+        </ul></section>
+        <section><h3>basement 3. 2019</h3><ul>
+          <li><a href="#POTTA"><b>one potta</b> one potta. we've made a million so far.</a></li>
+          <li><a href="#2SWIM"><b>two swim</b> the future of social. nobody else got in the water.</a></li>
+          <li><a href="#FISHCLUB"><b>fish club</b> all things fishing. ten million made so far, and 2,884 got away.</a></li>
+          <li><a href="#HELLO"><b>hello</b> it's a coin from 2019 that says hello, and that's the whole coin.</a></li>
+          <li><a href="#GRATITUDE"><b>gratitude</b> the quality of being thankful. 7.7 billion so far, about one for everybody alive that year.</a></li>
+        </ul></section>
+        <section><h3>basement 4. 2019, and storage</h3><ul>
+          <li><a href="#ACIDWINE"><b>acid wine</b> good wine, good people. ten million made so far, and not one poured.</a></li>
+        </ul></section>
+      </div>
       <!-- /board -->
     </details>
   </section>
@@ -54,8 +170,8 @@
 
   <section id="cash" aria-labelledby="cash-h">
     <h2 id="cash-h">petty cash</h2>
+    <div id="tin-says"></div>
     <canvas id="tin" aria-hidden="true"></canvas>
-    <p id="tin-says"></p>
   </section>
 
   <footer id="print">
@@ -72,7 +188,7 @@
   </footer>
 </main>
 
-<div id="foot"><p id="caption"><span></span></p><button id="open" type="button" hidden>their file</button></div>
+<div id="foot"><p id="caption"><span></span> <button id="open" type="button" hidden>their file</button></p></div>
 <p id="live" class="unseen" aria-live="polite"></p>
 <dialog id="file" aria-labelledby="file-name"></dialog>
 </body>

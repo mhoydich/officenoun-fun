@@ -27,17 +27,22 @@ const RISE = {
   // The laptop first, then the lamp.
   laptop: ms => ms < 330 ? 0 : settle(ms - 330, 1.1, 240),
 }
-export const rise = (kind, ms, own) => ms < 0 ? 0 : (RISE[kind] || (m => settle(m, 1.16, 240)))(ms, own)
+// Some people have asked their phone to keep still. Then a light just comes on.
+let calm = false
+export const keepStill = yes => { calm = yes }
+export const rise = (kind, ms, own) => ms < 0 ? 0 : calm ? clamp(0.6 + ms / 150) : (RISE[kind] || (m => settle(m, 1.16, 240)))(ms, own)
 // What a laptop does to a face, before and after.
-export const screen = ms => ms < 0 ? 0 : clamp(0.8 + ms / 120)
+export const screen = ms => ms < 0 || calm ? 0 : clamp(0.8 + ms / 120)
 export const fall = (kind, ms) => ms < 0 ? 1 : kind === 'tubes' ? (ms < 24 ? 0.5 : 0) : clamp(1 - ms / 170) ** 2.2
 
-// The light on thirteen has never been right.
+// The light on thirteen has never been right. It dips, never more than about twice a second, and some minutes are worse than others.
 export function unwell(now) {
-  const slow = Math.sin(now / 1730) + Math.sin(now / 811 + 2), beat = Math.floor(now / 47)
-  const h = Math.imul(beat ^ 0x5bd1e995, 0x27d4eb2f) >>> 0
-  if (slow > 1.05) return h % 5 < 2 ? 0.22 : 0.92
-  return h % 61 === 0 ? 0.45 : 1
+  if (calm) return 1
+  const slot = Math.floor(now / 460), t = now - slot * 460, h = Math.imul(slot ^ 0x5bd1e995, 0x27d4eb2f) >>> 0
+  const bad = Math.sin(now / 1730) + Math.sin(now / 811 + 2) > 0.9 ? 0.8 : 0.07
+  if ((h % 1000) / 1000 > bad) return 1
+  const from = (h >>> 10) % 300, long = 40 + (h >>> 20) % 90
+  return t > from && t < from + long ? 0.24 : t >= from + long && t < from + long + 60 ? 0.8 : 1
 }
 // A bulb on a wire, some time after it was knocked. In dots, from side to side.
-export const swing = ms => Math.round(3.4 * Math.exp(-ms / 2600) * Math.sin(ms / 235))
+export const swing = ms => calm ? 0 : Math.round(3.4 * Math.exp(-ms / 2600) * Math.sin(ms / 235))

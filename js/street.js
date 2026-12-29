@@ -4,6 +4,7 @@ import { CEILING, CRUST, EDGE, LOBBY, SLAB, STREET, WIDE } from './plan.js'
 import { NIGHT, glass } from './tower.js'
 
 export const OWLDESK = { x: 134, y: 37 }      // where his counter starts, from the lobby's top left
+export const BOARD = { x: 10, y: 9, w: 31, h: 33 }
 
 export function lobby(g, bx, plan, wide) {
   const top = plan.lobby, floor = plan.ground, put = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(bx + x, top + y, w, h) }
@@ -56,8 +57,8 @@ export function pavement(g, bx, plan, wide) {
   }), 0, y)
   // The street lamp.
   const put = (x, dy, w, h, c) => { g.fillStyle = c; g.fillRect(lampX + x, y + dy, w, h) }
-  put(0, -62, 2, 66, '#2c3149'); put(0, -62, 1, 66, '#5c668f'); put(-1, 3, 4, 2, '#1c2033')
-  put(-13, -64, 15, 1, '#5c668f'); put(-13, -63, 14, 1, '#2c3149'); put(-19, -64, 8, 2, '#3a4160'); put(-18, -62, 6, 1, '#fff0c0')
+  put(0, -47, 2, 51, '#2c3149'); put(0, -47, 1, 51, '#5c668f'); put(-1, 3, 4, 2, '#1c2033')
+  put(-10, -49, 12, 1, '#5c668f'); put(-10, -48, 11, 1, '#2c3149'); put(-16, -49, 8, 2, '#3a4160'); put(-15, -47, 6, 1, '#fff0c0')
   // A hydrant, and a parking meter nobody's fed since 1974.
   const hx = bx + 118; const q = (x, dy, w, h, c) => { g.fillStyle = c; g.fillRect(hx + x, y + dy, w, h) }
   q(1, -5, 3, 1, '#ffb27a'); q(0, -4, 5, 7, '#c8452f'); q(0, -4, 1, 7, '#f08a62'); q(-1, -2, 7, 2, '#a5341f'); q(0, 3, 5, 1, '#6f2317')

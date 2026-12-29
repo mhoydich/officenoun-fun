@@ -1,6 +1,7 @@
 // What's behind each window, with the light on and with it off.
 import { clamp, css, dice, dots, lch, mix, rgb, seedOf, sheet, stamp } from './paint.js'
 import { FRIDGE, INK, LAMPS, LAPTOP, lamp } from './things.js'
+import { SPECIAL } from './special.js'
 
 // How tall a room is, how far down the desk starts, and how far down the top of a person's square is.
 // The basement's ceilings are low.
@@ -18,7 +19,9 @@ export const lampOf = floor => LAMP[floor] || (floor[0] === 'B' ? 'bulb' : 'tabl
 // From deep in a corner (0) to right beside the lamp (1).
 export function tones(floor) {
   const [l, c, h] = LIGHT[floor] || LIGHT[1]
-  const deep = lch(l - 0.27, c * 0.86, h - 14), dim = lch(l - 0.12, c * 1.02, h - 6), full = lch(l, c, h), pale = lch(Math.min(0.975, l + 0.13), c * 0.62, h + (92 - h) * 0.3)
+  const deep = lch(l - 0.27, c * 0.86, h - 14), dim = lch(l - 0.12, c * 1.02, h - 6), full = lch(l, c, h)
+  // A bare bulb's yellower than a good lamp.
+  const pale = floor[0] === 'B' ? lch(l + 0.2, c * 0.98, h + 26) : lch(Math.min(0.975, l + 0.13), c * 0.62, h + (92 - h) * 0.3)
   const stops = [deep, dim, full, pale]
   return t => { const k = clamp(t) * 3, i = Math.min(2, Math.floor(k)); return mix(stops[i], stops[i + 1], k - i) }
 }
@@ -39,14 +42,14 @@ export function furnish(who, floor, w, place) {
   const kind = lampOf(floor), roll = dice(seedOf(who.id)), right = place % 2 === 1, spare = w - 34
   const pot = POTS[Math.floor(roll() * POTS.length)]
   const seat = kind === 'fridge' ? (right ? -5 : 5) : ['pendant', 'tubes', 'bulb'].includes(kind) ? 1 : right ? -2 : 3
-  const nx = Math.round(spare / 2) + seat + (spare ? (right ? -3 : 3) : 0)
-  const size = floor[0] === 'B' ? DOWNSTAIRS : UPSTAIRS
-  return { ...size, kind, right, pot, nx, ny: size.seat, w, floor, who }
+  const size = floor[0] === 'B' ? DOWNSTAIRS : UPSTAIRS, special = SPECIAL[who.id]
+  const nx = special?.seat ?? Math.round(spare / 2) + seat + (spare ? (right ? -3 : 3) : 0)
+  return { ...size, kind, right, pot, nx, ny: size.seat, w, floor, who, special }
 }
 
 export function litRoom(room, person, swing = 0) {
-  const { kind, right, pot, nx, ny, w, floor, tall: h, desk: top } = room, tone = tones(floor)
-  const L = LAMPS[kind]
+  const { kind, right, pot, nx, ny, w, floor, tall: h, desk: top, special } = room, tone = tones(floor)
+  const L = special?.lamp === false ? null : LAMPS[kind]
   let lx, ly, px = 0, py = 0, flip = false
   if (L && L.hangs) {
     px = kind === 'tubes' ? Math.round((w - 25) / 2) : right ? 1 : w - L.rows[0].length - 1
@@ -61,10 +64,19 @@ export function litRoom(room, person, swing = 0) {
     lx = flip ? px + lw - 1 - L.at[0] : px + L.at[0]; ly = py + L.at[1]
   } else if (kind === 'fridge') { px = right ? w - 10 : 0; py = top - 14; lx = right ? w - 5 : 5; ly = py + 6 }
   else if (kind === 'laptop') { px = right ? w - 10 : 1; py = top - 6; lx = right ? w - 7 : 7; ly = 10 }
-  const light = glow(kind, lx, ly, w)
+  if (special?.lamp === false) { lx = 80; ly = 11 }
+  const light = special?.light?.(w) || glow(kind, lx, ly, w)
   const [c, g] = sheet(w, h)
+  // Whatever's in a room is lit by it too.
+  const lay = (draw, bright = 0.1) => {
+    const [s, k] = sheet(w, h), full = tone(0.7)
+    draw(k); k.globalCompositeOperation = 'source-atop'
+    k.drawImage(dots(w, h, (x, y) => { const v = light(x, y); return v > 0.55 ? [...full, bright + (v - 0.55) * 0.22] : [...mix(tone(0), [24, 10, 40], 0.45), 0.1 + (0.55 - v) * 0.62] }), 0, 0)
+    g.drawImage(s, 0, 0)
+  }
   g.drawImage(dots(w, h, (x, y) => { const v = tone(light(x, y)); return y === 0 ? mix(v, [20, 14, 24], 0.28) : v }), 0, 0)
 
+  if (special?.things) lay(special.things(room), 0.04)
   // Somebody between a lamp and a wall leaves a shadow on it.
   if (person) {
     const [s, k] = sheet(w, h), away = lx < nx + 16 ? 1 : -1
@@ -74,14 +86,7 @@ export function litRoom(room, person, swing = 0) {
   }
   if (L) { g.save(); if (flip) { g.translate(px * 2 + L.rows[0].length, 0); g.scale(-1, 1) } g.drawImage(lamp(kind, ...pot), px, py); g.restore() }
   else if (kind === 'fridge') stamp(g, px, py, FRIDGE, INK, right)
-  if (person) {
-    const [s, k] = sheet(w, h)
-    k.drawImage(person, nx, ny)
-    k.globalCompositeOperation = 'source-atop'
-    const full = tone(0.7)
-    k.drawImage(dots(w, h, (x, y) => { const v = light(x, y); return v > 0.55 ? [...full, 0.1 + (v - 0.55) * 0.22] : [...mix(tone(0), [24, 10, 40], 0.45), 0.1 + (0.55 - v) * 0.62] }), 0, 0)
-    g.drawImage(s, 0, 0)
-  }
+  if (person) lay(k => k.drawImage(person, nx, ny))
   desk(g, w, top, h, tone, light)
   if (kind === 'laptop') stamp(g, px, py + 1, LAPTOP, INK, right)
   return c

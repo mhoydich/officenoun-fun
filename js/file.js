@@ -1,0 +1,140 @@
+// Somebody's file: one sheet of paper, printed in Jost and filled in by typewriter.
+import { sheet as blank, stamp } from './paint.js'
+import { layDown } from './faces.js'
+import { centsOf } from './money.js'
+import { born, cash, day, floorName, many, readAt, share, sol, spoken } from './words.js'
+
+// The one coin that's left pump.fun's curve, and when.
+const LEFT = { OFFICENOUN: '2026-12-21T04:51:00Z' }
+const SAME = { OFFICENOUN: 'other coins use the same name. ours is the one at this address, all of it.' }
+
+function el(tag, more = {}, ...inside) {
+  const e = document.createElement(tag)
+  for (const [k, v] of Object.entries(more)) k === 'class' ? (e.className = v) : k in e ? (e[k] = v) : e.setAttribute(k, v)
+  e.append(...inside.filter(x => x != null && x !== false))
+  return e
+}
+// The same as a birthday, without the day of the week.
+const left = iso => born(Date.parse(iso)).replace(/^\w+ /, '').replace(/, (?=\d+:)/, ' at ')
+const typed = (label, ...inside) => el('div', { class: 'row' }, el('dt', {}, label), el('dd', {}, ...inside))
+
+// A paperclip, as much of it as you see from this side.
+const WIRE = ['#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '...#..#', '...#..#', '...#..#', '....##.']
+function paperclip() {
+  const [c, g] = blank(8, 18)
+  c.className = 'clip'
+  stamp(g, 1, 1, WIRE, { '#': 'rgba(70,50,30,.28)' }); stamp(g, 0, 0, WIRE, { '#': '#8d949c' }); stamp(g, 0, 0, WIRE.map(r => r.replace(/#(?=..)/, '@')), { '@': '#c5ccd2' })
+  return c
+}
+
+// drawn(who) gives a canvas of them at their desk. floorOf says which floor they're on, and beside who's either side.
+export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, go, gone }) {
+  let who = null
+
+  function petty(p) {
+    const now = money(), v = now?.coins?.[p.id]
+    if (p.kind === 'old') return [el('p', {}, 'none. it never had a market of its own.')]
+    if (!v || !(now.solUsd > 0)) return [el('p', {}, "we couldn't read it. we'll look again in a bit.")]
+    const cents = centsOf(v.sol, now.solUsd), pool = p.kind === 'pool'
+    const says = v.sol <= 0 ? 'nothing. nobody\'s put any money in it.' : cents < 1 ? "less than a cent. that's all the money really in it."
+      : `${cash(cents)}. ${pool ? "that's the sol in its pool, and it's all the money really in it." : "that's all the money really in it."}`
+    const canvas = el('canvas', { role: 'img', 'aria-label': cents ? `${cash(cents)}, laid out in notes and coins` : 'nothing' })
+    canvas.dataset.cents = cents
+    return [el('p', {}, says), cents > 0 && canvas, el('p', { class: 'read' }, `${v.sol > 0 ? sol(v.sol) + ', ' : ''}read at ${readAt(Date.parse(v.read || now.read))}.`)]
+  }
+  function whose(p) {
+    if (p.kind === 'old') return null
+    const v = money()?.coins?.[p.id]
+    if (!v || v.others == null) return "we couldn't check."
+    return v.others > 0 ? `${share(v.others)} of it's somebody else's.` : 'us. nobody else has any.'
+  }
+
+  function sheet(p) {
+    const v = money()?.coins?.[p.id], status = el('span', { class: 'did', role: 'status' }), [before, after] = beside(p.id)
+    const shot = el('figure', { class: 'shot' }, drawn(p), paperclip())
+    if (p.picture) {
+      const img = new Image()
+      img.alt = `the picture on the ${spoken(p)} coin`; img.decoding = 'async'
+      img.onload = () => { if (shot.isConnected) shot.firstChild.replaceWith(img) }
+      img.src = p.picture
+    }
+    const copy = el('button', { type: 'button', class: 'copy' }, 'copy it')
+    copy.addEventListener('click', async () => { copy.textContent = await toClipboard(p.address, address) ? 'copied' : "it's picked out. copy it from there"; setTimeout(() => { copy.textContent = 'copy it' }, 2600) })
+    const address = el('span', { class: 'address' }, p.address)
+    const send = el('button', { type: 'button', class: 'link' }, 'send somebody to this window')
+    send.addEventListener('click', async () => {
+      const url = new URL('#' + encodeURIComponent(p.id), location.href).href
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        try { await navigator.share({ title: `${spoken(p)}, office noun`, text: p.line, url }); status.textContent = 'sent from your phone.' } catch (e) { if (e.name !== 'AbortError') status.textContent = await toClipboard(url) ? 'the link\'s copied. paste it to somebody.' : url }
+      } else status.textContent = await toClipboard(url) ? "the link's copied. paste it to somebody." : url
+    })
+    const step = (word, q) => { if (!q) return null; const b = el('button', { type: 'button', class: 'link' }, `${word}: `, el('span', q.lang ? { lang: q.lang } : {}, q.name)); b.addEventListener('click', () => go(q.id)); return b }
+    const back = el('button', { type: 'button', class: 'back' }, 'put it back')
+    back.addEventListener('click', shut)
+    const named = el('h2', { id: 'file-name', ...(p.lang ? { lang: p.lang } : {}) }, p.name)
+
+    return el('div', { class: 'paper' },
+      back,
+      el('div', { class: 'top' }, shot, el('div', {}, named, p.say && el('p', { class: 'means' }, p.say), p.ticker !== p.name && el('p', { class: 'ticker' }, p.ticker))),
+      el('p', { class: 'joke' }, p.line),
+      el('dl', {},
+        typed('started', born(Date.parse(p.started))),
+        LEFT[p.id] && typed('left', `pump.fun's curve, on ${left(LEFT[p.id])}. it's had a pool of its own since.`),
+        typed('works on', floorName(floorOf(p.id))),
+        typed('petty cash', ...petty(p)),
+        whose(p) && typed('belongs to', whose(p)),
+        p.kind === 'old' && typed('made so far', many(p.made)),
+        p.kind === 'old' && p.out != null && typed('left the office', p.out ? `${many(p.out)} of them.` : 'none of them.'),
+        v?.last && typed('last in', day(Date.parse(v.last))),
+        p.note && typed('note', el('span', { class: 'red' }, p.note + '.')),
+        typed('address', address, SAME[p.id] && el('p', { class: 'red' }, SAME[p.id]), copy)),
+      el('p', { class: 'promise' }, p.kind === 'old' ? 'we made this coin, and it promises nothing.' : 'we made this coin, we hold some, and it promises nothing.'),
+      el('p', { class: 'ways' }, p.pump && el('a', { href: p.pump, target: '_blank', rel: 'noopener noreferrer' }, 'its page on pump.fun'), el('a', { href: p.chainLink, target: '_blank', rel: 'noopener noreferrer' }, 'see it on the chain')),
+      el('p', { class: 'ways' }, step('before', before), step('after', after)),
+      el('p', { class: 'ways' }, send, status))
+  }
+  // The money's laid out to fit the paper, so it can only be done once the paper's there.
+  function count() {
+    const p = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--p')) || 2
+    for (const c of dialog.querySelectorAll('canvas[data-cents]')) { layDown(c, +c.dataset.cents, Math.floor(c.parentElement.clientWidth / p) - 1); c.style.width = c.width * p + 'px' }
+    const clip = dialog.querySelector('.clip'); if (clip) clip.style.width = clip.width * p + 'px'
+  }
+  const wide = () => document.documentElement.classList.contains('big')
+  function slide(from, to, ms, ease) { return dialog.animate([{ transform: from }, { transform: to }], { duration: ms, easing: ease, fill: 'both' }) }
+  const off = () => wide() ? 'translateX(105%)' : 'translateY(105%)'
+  let moving = null
+
+  function open(p) {
+    const again = dialog.open && who
+    if (again === p) return
+    who = p
+    dialog.replaceChildren(sheet(p))
+    document.documentElement.classList.add('reading')
+    if (!dialog.open) dialog.showModal()
+    dialog.scrollTop = 0
+    count(); ears.paper()
+    moving?.cancel(); moving = null
+    if (!still()) moving = again ? slide(wide() ? 'translateX(14px)' : 'translateY(14px)', 'none', 180, 'ease-out') : slide(off(), 'none', 340, 'cubic-bezier(.16,.84,.3,1)')
+  }
+  function shut() {
+    if (!dialog.open) return
+    ears.paper()
+    if (still()) return dialog.close()
+    moving = slide('none', off(), 200, 'cubic-bezier(.5,0,.9,.5)')
+    moving.onfinish = () => { dialog.close(); moving?.cancel(); moving = null }
+  }
+  dialog.addEventListener('cancel', e => { e.preventDefault(); shut() })
+  dialog.addEventListener('close', () => { document.documentElement.classList.remove('reading'); who = null; dialog.replaceChildren(); gone() })
+  // Anywhere off the paper puts it back.
+  dialog.addEventListener('click', e => { if (e.target === dialog) shut() })
+  addEventListener('resize', () => { if (dialog.open) count() })
+
+  return { open, shut, again() { if (who) { const p = who, y = dialog.scrollTop; dialog.replaceChildren(sheet(p)); count(); dialog.scrollTop = y } }, get who() { return who } }
+}
+
+async function toClipboard(text, shown) {
+  try { await navigator.clipboard.writeText(text); return true } catch {}
+  if (!shown) return false
+  const r = document.createRange(); r.selectNodeContents(shown); const s = getSelection(); s.removeAllRanges(); s.addRange(r)
+  try { return document.execCommand('copy') } catch { return false }
+}
