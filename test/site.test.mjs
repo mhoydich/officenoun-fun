@@ -197,6 +197,21 @@ test('the page with everywhere else we are is two links away, and one link back'
   assert.deepEqual(pages[ELSEWHERE].tags.map(t => t['data-copy']).filter(a => a?.length > 30).sort(), five)
 })
 
+test('a browser that will not copy has the address picked out for you, and not the name', async () => {
+  const run = async (box, value) => {
+    // Just enough of a page for its script: one button, in with whatever else is in there, in order.
+    const parts = Object.keys(box), pick = q => parts.find(k => q.split(',').some(w => w.trim() === k)), button = { dataset: { copy: value }, closest: () => ({ querySelector: q => box[pick(q)] || null }), addEventListener: (_, f) => { button.press = f } }
+    let picked = null
+    const page = { getElementById: () => ({}), querySelectorAll: () => [button], createRange: () => ({ selectNodeContents: e => { picked = e } }) }
+    const no = { clipboard: { writeText: async () => { throw new Error('no') } } }, selection = { removeAllRanges() {}, addRange() {} }
+    new Function('document', 'window', 'navigator', 'setTimeout', 'clearTimeout', pages[ELSEWHERE].scripts.join('\n'))(page, { isSecureContext: true, getSelection: () => selection }, no, () => 0, () => {})
+    await button.press()
+    return picked
+  }
+  assert.equal(await run({ h3: 'the name', code: 'the address' }, 'the address'), 'the address')
+  assert.equal(await run({ h3: 'officenoun.eth' }, 'officenoun.eth'), 'officenoun.eth')
+})
+
 test('no pictures talk about places other than ours when the page is shared', () => {
   for (const f of ['index.html', ELSEWHERE]) for (const t of pages[f].tags.filter(t => t.tag === 'meta' && /^(og|twitter):(image|url)$/.test(t.property || t.name || ''))) {
     if (t.property === 'og:url') { assert.equal(t.content, address(f)); continue }
