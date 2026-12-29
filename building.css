@@ -37,7 +37,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #tower noscript p { max-width: 392px; margin: 0 auto; padding: 14px 22px 26px; }
 /* While there's paper out, nothing gets in front of whoever it's about. */
 #sound, #foot { transition: opacity .16s; }
-.reading :is(#sound, #foot), .party #foot, .past #foot { opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
+.reading :is(#sound, #foot), :is(.party, .past) #foot { opacity: 0; }
+/* The words are named as well as their panel. If they change just as it comes back, Chrome can go on hiding them. */
+.reading :is(#sound, #foot, #foot *), :is(.party, .past) :is(#foot, #foot *) { visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
 
 /* ---- the sky, and the words on it ---- */
 #far { position: fixed; left: 0; top: 0; z-index: -2; }
@@ -125,7 +127,7 @@ h1 span { display: block; }
 .till small { font-size: .85em; color: #a29bae; white-space: nowrap; }
 .till :empty { display: none; }
 #caption.quiet { font-size: 15px; color: var(--soft); }
-.deep #caption.quiet { visibility: hidden; }
+.deep :is(#caption.quiet, #caption.quiet *) { visibility: hidden; }
 /* Fingers go through both of these to the building, and the script knows a tap when it sees one. */
 #go, #open { pointer-events: none; }
 #go u { color: #ffe48a; text-underline-offset: .2em; text-decoration-thickness: 1px; }

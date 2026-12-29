@@ -131,6 +131,14 @@ test("somebody's joke stays for whoever was sent to it, and the hint comes later
   f.line.free(); assert.ok(!f.hint().on.has('on')); f.wait(8000); assert.equal(f.said, "the owl's on 9.")
 })
 
+// Chrome keeps words hidden if they start to fade in just as the panel round them stops being hidden, unless the rule was about them too.
+test('whatever hides the line at the foot hides its words by name', () => {
+  const css = readFileSync(new URL('../building.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const hides = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter(([, who, how]) => /#(foot|caption)\b/.test(who) && /visibility:\s*hidden/.test(how)).map(([, who]) => who.trim())
+  assert.ok(hides.length >= 2)
+  for (const who of hides) assert.match(who, /#(foot|caption\.quiet) \*/, who)
+})
+
 // ---- the sky ----
 
 test('the sky is only painted when something in it has moved', () => {
