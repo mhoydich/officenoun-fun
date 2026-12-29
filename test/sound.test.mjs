@@ -57,5 +57,5 @@ test('every note of the tune is heard, and the last one most of all', () => {
 test('the more windows there are at once, the fewer notes are left ringing', () => {
   const left = gap => { const { ctx, played } = card(), me = makeSound(ctx); for (let i = 0; i < 60; i++) me.note(['14', '9', '4'][i % 3], i % 5, 5, { at: i * gap }); return played.filter(s => s.stops === Infinity && s.starts > 59 * gap - 2.5).length }
   const [rush, stroll] = [left(0.05), left(0.4)]
-  assert.ok(rush <= 7, `${rush} left ringing in a rush`); assert.ok(stroll >= 5, `only ${stroll} left ringing on a stroll`)
+  assert.ok(rush <= 11, `${rush} left ringing in a rush`); assert.ok(stroll >= 5, `only ${stroll} left ringing on a stroll`)
 })
