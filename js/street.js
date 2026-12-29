@@ -88,7 +88,7 @@ export function block(g, bx, plan, wide) {
   x = right + 8
   for (const [w, up, c, kind] of inland) { if (x < wide + 20) { palm(x - 5, 70 + roll() * 30, roll() * 8 - 4); shop(x, w, up, c, kind) } x += w + 12 }
   // Wires. There are always wires.
-  for (const [a, b, h] of [[-10, left - 2, 58], [right + 2, wide + 10, 60]]) for (let i = a; i < b; i++) { const t = (i - a) / (b - a), sag = Math.sin(((t * 2) % 1) * Math.PI) * 5; g.fillStyle = '#0b0c15'; g.fillRect(i, Math.round(y - h + sag), 1, 1) }
+  for (const [a, b, h] of [[-10, left - 2, 58], [right + 2, wide + 10, 60]]) for (let i = a; i < b; i++) { const t = (i - a) / (b - a), sag = Math.sin(((t * 2) % 1) * Math.PI) * 5; g.fillStyle = '#24273c'; g.fillRect(i, Math.round(y - h + sag), 1, 1) }
 }
 
 // ---- downstairs ----
