@@ -23,7 +23,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Nothing's drawn until the script's here to draw it. */
 :root:not(.up) :is(canvas, #sound, #foot, #read-board) { display: none; }
 /* While there's paper out, nothing gets in front of whoever it's about. */
-.reading :is(#sound, #foot) { visibility: hidden; }
+.reading :is(#sound, #foot), .party #foot { visibility: hidden; }
 
 /* ---- the sky, and the words on it ---- */
 #far { position: fixed; left: 0; top: 0; z-index: -2; }
@@ -38,6 +38,9 @@ h1 span { display: block; }
 #sound i { background: var(--night); padding: 5px 2px 5px 8px; }
 #sound canvas { width: calc(var(--p) * 10); height: calc(var(--p) * 9); }
 #sound span { background: var(--night); height: calc(var(--p) * 9 + 10px); line-height: calc(var(--p) * 9 + 7px); padding: 0 8px 0 5px; }
+/* Once you're off the top of the page the picture's enough. */
+.away:not(.big) #sound span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.away:not(.big) #sound i { padding-right: 8px; }
 
 /* ---- the building ---- */
 #tower, #basement { position: relative; overflow: clip; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -47,7 +50,7 @@ h1 span { display: block; }
 #says { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; white-space: nowrap; background: var(--cream); color: var(--ink); font-size: 15px; line-height: 1.2; padding: 4px 9px 6px; }
 #says::after { content: ""; position: absolute; left: 50%; top: 100%; width: calc(var(--p) * 3); height: var(--p); background: var(--cream); box-shadow: 0 var(--p) 0 calc(var(--p) * -1) var(--cream), 0 calc(var(--p) * 1) 0 calc(var(--p) * -1) var(--cream); margin-left: calc(var(--p) * -1.5); }
 .year { position: absolute; font-size: 13px; color: #b9b2bd; white-space: nowrap; pointer-events: none; }
-.door span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-2deg); background: var(--cream); color: var(--ink); font-size: 13px; line-height: 1.15; padding: 2px 7px 4px; white-space: nowrap; }
+.door span { position: absolute; left: 50%; top: 84%; transform: translate(-50%, -50%) rotate(-2deg); background: var(--cream); color: var(--ink); font-size: 13px; line-height: 1.15; padding: 2px 7px 4px; white-space: nowrap; }
 
 /* ---- the lobby ---- */
 #lobby { position: relative; background: #0b0c13; }
@@ -82,6 +85,7 @@ h1 span { display: block; }
 #caption > * { background: #07080f; padding: 3px 9px 5px; }
 #caption span { box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 #caption.quiet { font-size: 15px; color: var(--soft); }
+.deep #caption.quiet { visibility: hidden; }
 #open { position: relative; pointer-events: auto; line-height: 1.15; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; color: #ffe48a; margin-left: -4px; }
 #open::after { content: ""; position: absolute; inset: -14px -10px -16px; }
 
@@ -108,6 +112,7 @@ dd canvas { margin: 10px 0 8px; }
 .read { font-size: 14px; color: #57503f; }
 .red { color: var(--red); }
 dd p.red { margin-top: 8px; }
+.whole { white-space: nowrap; }
 .address { overflow-wrap: anywhere; font-size: 15px; }
 .copy { font: 500 15px/1 Jost, sans-serif; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; padding: 12px 12px 8px 0; display: block; }
 .promise { border-top: 1px solid #bfb394; font-size: 19px; line-height: 1.3; padding: 14px 0 6px; }

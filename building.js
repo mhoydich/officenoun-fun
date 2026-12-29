@@ -96,8 +96,13 @@ function lay() {
   layTin()
   climb()
 }
-// The further down the page, the nearer the ground.
-function climb() { sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon); scrolled = performance.now(); skyDue = 0; wake() }
+// The further down the page, the nearer the ground. Under the basement there's only reading, so the line at the foot keeps out of it.
+function climb() {
+  sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon)
+  root.classList.toggle('away', scrollY > 40)
+  root.classList.toggle('deep', wings[1].top + plans.down.tall * p - scrollY < innerHeight * 0.8)
+  scrolled = performance.now(); skyDue = 0; wake()
+}
 
 // ---------------------------------------------------------------- the lights
 
@@ -132,8 +137,8 @@ function everything() {
   const words = { text: "that's every light in the building. the owl's on his way up." }
   if (still.matches) { caption.say(words); return }
   party = true
-  later(() => { dance(performance.now() + 60); ears.show(); wake() }, 420)
-  later(() => { dance(0); party = false; signKey = null; caption.say(words); wake() }, 480 + SCORE.long * 1000)
+  later(() => { root.classList.add('party'); dance(performance.now() + 60); ears.show(); wake() }, 420)
+  later(() => { root.classList.remove('party'); dance(0); party = false; caption.say(words); wake() }, 480 + SCORE.long * 1000)
 }
 // Nobody's touched anything, so one comes on by itself. That's all the help there is.
 function nudge() {
@@ -400,11 +405,12 @@ function layTin() {
   const cents = priced ? centsOf(got.reduce((sum, v) => sum + v.sol, 0), money.solUsd) : 0, lines = []
   tin.lay(cents, wings[0].canvas.width); size($('tin'))
   if (priced) {
-    lines.push(`${cash(cents)}. that's everything in ${got.length === curves.length ? `all ${inWords(got.length)}` : `the ${inWords(got.length)} we could read`}, put together.`)
+    const all = make('span', { className: 'whole', textContent: got.length === curves.length ? `all ${inWords(got.length)}` : `the ${inWords(got.length)}` })
+    lines.push([`${cash(cents)}. that's everything in `, all, got.length === curves.length ? ', put together.' : ' we could read, put together.'])
     for (const s of staff.staff) if (s.kind === 'pool' && money.coins[s.id]) lines.push(`${s.name}'s pool has ${cash(centsOf(money.coins[s.id].sol, money.solUsd))} in it. that isn't in the tin. it's on the desk in the corner office.`)
     lines.push(`counted at ${readAt(Date.parse(money.read))}.`)
   } else lines.push("we couldn't count it just now. we'll look again in a bit.")
-  $('tin-says').replaceChildren(...lines.map(textContent => make('p', { textContent })))
+  $('tin-says').replaceChildren(...lines.map(words => { const p = make('p'); p.append(...[words].flat()); return p }))
 }
 if ('IntersectionObserver' in window) new IntersectionObserver((list, me) => { if (tin.pieces.length && list.some(s => s.isIntersecting)) { tin.drop(); me.disconnect() } }, { threshold: 0.6 }).observe($('tin'))
 
