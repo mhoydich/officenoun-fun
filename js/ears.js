@@ -19,7 +19,7 @@ export function makeEars(button) {
   const asleep = () => wanted && mouse && !woken
   function show() {
     button.setAttribute('aria-pressed', String(wanted && !asleep())); words.textContent = asleep() ? 'click for sound' : wanted ? 'sound on' : 'sound off'
-    ink.clearRect(0, 0, 10, 9); stamp(ink, 0, 0, HORN, { '#': '#fbf1dc' }); if (!asleep()) stamp(ink, 4, 0, wanted ? WAVES : CROSS, { '#': wanted ? '#ffd98a' : '#8f88a0' })
+    ink.clearRect(0, 0, 10, 9); stamp(ink, 0, 0, HORN, { '#': '#fbf1dc' }); stamp(ink, 4, 0, wanted ? WAVES : CROSS, { '#': asleep() ? '#4b4a68' : wanted ? '#ffd98a' : '#8f88a0' })
   }
   show()
 

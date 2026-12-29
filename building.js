@@ -73,7 +73,7 @@ function lay() {
   words.style.minHeight = ''
   if (!big) words.style.minHeight = Math.ceil(Math.max(words.offsetHeight + 12, innerHeight * 0.4) / p) * p + 'px'
   for (const w of wings) { w.canvas.width = wide; w.canvas.height = w.plan.tall; size(w.canvas) }
-  for (const w of wings) w.top = w.canvas.getBoundingClientRect().top + scrollY
+  tops()
 
   const roofline = Math.round(wings[0].top / p) + ROOF - SLAB - 3
   const tall = Math.ceil(Math.max(innerHeight, vw < 600 ? innerHeight * 1.3 : 0) / p) + 1, horizon = big ? Math.round(tall * 0.62) : roofline - 4
@@ -97,11 +97,14 @@ function lay() {
   layTin()
   climb()
 }
-// The further down the page, the nearer the ground. Under the basement there's only reading, so the line at the foot keeps out of it.
+// How far down the page each part of the building starts. Opening the board pushes the basement down.
+function tops() { for (const w of wings) w.top = w.canvas.getBoundingClientRect().top + scrollY }
+// The further down the page, the nearer the ground. Where there's reading to be done, the line at the foot keeps out of it.
 function climb() {
+  const names = $('board').lastElementChild.getBoundingClientRect()
   sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon)
   root.classList.toggle('away', scrollY > 40)
-  root.classList.toggle('deep', wings[1].top + plans.down.tall * p - scrollY < innerHeight * 0.8)
+  root.classList.toggle('deep', wings[1].top + plans.down.tall * p - scrollY < innerHeight * 0.8 || (names.top < innerHeight - 60 && names.bottom > innerHeight - 20))
   scrolled = performance.now(); skyDue = 0; wake()
 }
 
@@ -245,6 +248,7 @@ const file = makeFile({
   gone() {
     const c = held, from = came; held = came = null
     if (location.hash.length > 1) { if (history.state?.file) history.back(); else history.replaceState(null, '', location.pathname + location.search) }
+    c?.button.focus({ preventScroll: true })
     if (c && from && c === from.c) scrollTo({ top: from.y, behavior: still.matches ? 'auto' : 'smooth' })
   },
 })
@@ -427,6 +431,7 @@ $('board').open = false
 keepStill(still.matches); still.addEventListener?.('change', () => { keepStill(still.matches); wake() })
 rove(Date.now()); lay(); caption.idle(); setInterval(() => caption.idle(), 1000)
 addEventListener('scroll', climb, { passive: true })
+if ('ResizeObserver' in window) { const moved = new ResizeObserver(() => { tops(); climb() }); moved.observe($('words')); moved.observe($('lobby')) }
 // A phone's address bar comes and goes. That isn't a new size.
 const measure = () => `${root.clientWidth} ${big ? innerHeight : ''}`
 let last = measure()
