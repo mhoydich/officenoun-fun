@@ -316,6 +316,22 @@ test('of two files, every coin comes from the newer one', async () => {
   assert.deepEqual(JSON.parse(written(second)), second)
 })
 
+// The same numbers, from before anybody wrote down whose the last trade was.
+const silent = now => ({ ...now, coins: Object.fromEntries(Object.entries(now.coins).map(([id, { byUs, ...c }]) => [id, c])) })
+
+test("of two files, the older one can still say whose the last trade was, if nobody's traded since", async () => {
+  const { chain, first } = await started()
+  const { now: second } = await take(chain.at(chain.now + 1800).move('REPLYALL', { coins: 700, sol: 0.0001 }), first), late = silent(second)
+  const both = { ...second, coins: { ...second.coins, REPLYALL: late.coins.REPLYALL } }
+  for (const got of [newerOf(first, late), newerOf(late, first)]) assert.equal(written(got), written(both))
+  assert.ok(!('byUs' in both.coins.REPLYALL) && 'byUs' in both.coins.UNDO)
+  // If the money's different, or the time, it could be another trade. Giving some away isn't one.
+  for (const [key, v, kept] of [['sol', 0.5, {}], ['last', iso(chain.now - 90), {}], ['others', 0.5, { byUs: first.coins.UNDO.byUs }]]) {
+    const other = { ...late.coins.UNDO, [key]: v }
+    assert.notEqual(v, late.coins.UNDO[key]); assert.deepEqual(newerOf(first, { ...late, coins: { ...late.coins, UNDO: other } }).coins.UNDO, { ...other, ...kept }, key)
+  }
+})
+
 // The whole program, in a folder of its own.
 async function room(t) {
   const { chain, first } = await started(), folder = mkdtempSync(join(tmpdir(), 'numbers-'))
@@ -349,6 +365,16 @@ test('the file: what was published is used when it is newer, even if nothing can
   assert.equal(await run(['--old', old], two(chain, down, down)), 1); assert.equal(up(), written(second))
   writeFileSync(file, written(second)); writeFileSync(old, written(first))
   assert.equal(await run(['--old', old], two(chain, down, down)), 1); assert.equal(up(), written(second))
+})
+
+test('the file: numbers published without whose the last trade was do not wipe it out', async t => {
+  const { chain, first, file, old, run, up } = await room(t), late = silent((await take(chain, first)).now)
+  for (const readers of [[down, down], []]) {
+    writeFileSync(file, written(first)); writeFileSync(old, written(late))
+    assert.equal(await run(['--old', old], two(chain, ...readers)), readers.length ? 1 : 0)
+    // Somebody traded REPLYALL in between, and that one stays unsaid until the next time.
+    assert.deepEqual(JSON.parse(up()).coins, { ...truth(chain), REPLYALL: late.coins.REPLYALL })
+  }
 })
 
 test('the file: something broken where the published numbers should be does no harm', async t => {

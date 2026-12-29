@@ -275,11 +275,17 @@ function heading(read, priceIn) {
   return top
 }
 
-// For every coin and every price, whichever of two files read it last.
+// For every coin and every price, whichever of two files read it last. When that one doesn't say whose the last trade
+// was and the other one does, and nobody has traded in between, it's still true, so it's kept. Every trade changes the
+// money, and the mark if there is one.
 export function newerOf(a, b) {
   if (!a || !b) return a || b
   const coins = { ...a.coins }
-  for (const [id, v] of Object.entries(b.coins)) if (!coins[id] || v.read > coins[id].read) coins[id] = v
+  for (const [id, v] of Object.entries(b.coins)) {
+    const [late, early = {}] = !coins[id] || v.read > coins[id].read ? [v, coins[id]] : [coins[id], v]
+    const quiet = [...KINDS, 'last', 'mark'].every(key => late[key] === early[key])
+    coins[id] = quiet && 'byUs' in early ? { ...early, ...late } : late
+  }
   return { ...heading(b.read > a.read ? b.read : a.read, kind => (b[`${kind}UsdRead`] || '') > (a[`${kind}UsdRead`] || '') ? b : a), coins }
 }
 

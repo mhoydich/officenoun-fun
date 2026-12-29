@@ -137,6 +137,12 @@ test('nobody can take one coin for another with the same name', () => {
   assert.ok(has('every trade pays a 1% tax. the office gets nine tenths of it, and flap keeps the rest.', "it stops a year after the coin leaves flap's curve."))
 })
 
+test('a file really says whose the last trade was, and the tin really says where the rest are', () => {
+  // The words come from js/words.js, which has tests of its own. This is about whether anybody gets to see them.
+  assert.ok(scripts['js/file.js'].includes("typed('last trade', lastTrade(v))"))
+  assert.match(scripts['building.js'], /function layTin\(\) \{(?:(?!\n\}\n)[^])*lines\.push\(\.\.\.andTheRest\(staff, /)
+})
+
 test('the directory board says what the staff list says', t => {
   // Writes the board again in a folder of its own, and nothing should change. If this fails: node tools/board.mjs
   const folder = mkdtempSync(join(tmpdir(), 'board-'))

@@ -490,6 +490,10 @@ test('of two files, every desk and every price comes from the newer one', async 
   const mixed = { ...first, ethUsd: 2000, ethUsdRead: iso(now + 9000), coins: { ...first.coins, [BNB]: second.coins[BNB] } }
   const both = newerOf(mixed, second)
   assert.deepEqual([both.ethUsd, both.bnbUsdRead, both.coins], [2000, second.bnbUsdRead, second.coins])
+  // Whose the last trade was is kept from the older one, unless somebody's been since.
+  const { byUs, ...quiet } = { ...first.coins[BNB], read: second.read }, busy = { ...quiet, mark: second.coins[BNB].mark }
+  assert.equal(typeof byUs, 'boolean'); assert.notEqual(busy.mark, quiet.mark)
+  for (const [late, kept] of [[quiet, { ...quiet, byUs }], [busy, busy]]) assert.deepEqual(newerOf(first, { ...second, coins: { ...second.coins, [BNB]: late } }).coins[BNB], kept)
   // A file from before there were any desks doesn't get in the way, and doesn't gain anything by being copied.
   assert.deepEqual(newerOf(before, first), first); assert.deepEqual(newerOf(first, before), first)
   assert.deepEqual(newerOf(before, before), before); assert.equal(written(before), written(newerOf(before, before)))
