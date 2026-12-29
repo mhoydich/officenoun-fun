@@ -133,9 +133,9 @@ test('the price of an ETH and a BNB', () => {
 // ---------------------------------------------------------------- what counts as a trade
 
 for (const { what, id, address, whose, receipt } of real.happened) test(`for real: ${what}`, () => {
-  const { trade, ours, block } = whatHappened({ ...desk(id), ...(address && { address }) }, receipt)
+  const { trade, ours, byUs, block } = whatHappened({ ...desk(id), ...(address && { address }) }, receipt)
   assert.equal(trade, !!whose); assert.equal(block, Number(receipt.blockNumber))
-  if (whose) assert.equal(ours, whose === 'ours')
+  if (whose) assert.deepEqual([ours, byUs], [whose === 'ours', whose === 'ours'])
 })
 
 test("nine tenths of flap's tax is ours, like it says in that file", () => {
@@ -166,10 +166,12 @@ test("not trades: a present, buying and selling the same ones in one go, and som
 
 test("it's ours if one of our wallets sent it, or if the coins came to us", () => {
   for (const id of IDS) {
-    const whose = how => { const a = new Away(desk(id)); a.buy(pieces(0.01), how); return whatHappened(a.c, a.happened[0].receipt).ours }
-    assert.equal(whose({}), false)
-    for (const who of WALLETS) assert.equal(whose({ who }), true)
-    assert.equal(whose({ sender: OURS }), true); assert.equal(whose({ who: OURS, sender: SOMEBODY }), true)
+    const whose = how => { const a = new Away(desk(id)); a.buy(pieces(0.01), how); const { ours, byUs } = whatHappened(a.c, a.happened[0].receipt); return [ours, byUs] }
+    assert.deepEqual(whose({}), [false, false])
+    for (const who of WALLETS) assert.deepEqual(whose({ who }), [true, true])
+    assert.deepEqual(whose({ sender: OURS }), [true, true])
+    // Somebody bought us some. That's good enough to leave the light off, and not to say it was us.
+    assert.deepEqual(whose({ who: OURS, sender: SOMEBODY }), [true, undefined])
   }
 })
 
@@ -278,6 +280,27 @@ test("after a day somebody else's trade stops counting, without asking anybody",
   const { now: then } = await take(at(all, now + 20 * HOUR), first)
   assert.deepEqual(then.coins, truth(all))
   assert.deepEqual([then.coins[ROBINHOOD].last, then.coins[ROBINHOOD].lastOther], [first.coins[ROBINHOOD].last, null])
+})
+
+test('it says whose the last trade was, and only when that is certain', async () => {
+  const { all, first, now } = await started(), says = async () => { const { now: then } = await take(all, first); assert.deepEqual(then.coins, truth(all)); return IDS.map(id => then.coins[id].byUs) }
+  at(all, now + 1800); for (const id of IDS) all[id].buy(pieces(0.001), { at: now + 900 })
+  assert.deepEqual(await says(), Array(4).fill(false))
+  for (const id of IDS) all[id].buy(pieces(0.001), { who: OURS, at: now + 1000 })
+  assert.deepEqual(await says(), Array(4).fill(true))
+  for (const id of IDS) all[id].buy(pieces(0.001), { who: OURS, sender: SOMEBODY, at: now + 1100 })
+  assert.deepEqual(await says(), Array(4).fill(undefined))
+})
+
+test('somebody buys and sells the same ones in one go, and after that it only says when the last trade was', async () => {
+  const { all, first, now } = await started()
+  at(all, now + 1800)
+  for (const id of IDS) {
+    const a = all[id]; a.sell(a.buy(pieces(0.004)))
+    const [one, two] = a.happened.splice(-2); a.trades.splice(-2); a.write(now + 1740, SOMEBODY, [...one.receipt.logs, ...two.receipt.logs])
+  }
+  const { now: then } = await take(all, first)
+  for (const id of IDS) { const { byUs, ...rest } = all[id].truth(); assert.equal(typeof byUs, 'boolean'); assert.notEqual(rest.mark, first.coins[id].mark); assert.deepEqual(then.coins[id], rest, id) }
 })
 
 test('the pot is emptied, and there is nothing on that desk', async () => {
@@ -421,12 +444,12 @@ test("somebody was here while nobody was looking, so it says nothing about when"
   const { all, first, now } = await started(), short = { back: HOUR, forgets: 1.1 * HOUR, list: 8000 }, a = all[BNB]
   const look = old => take(all, old, servers(all, a => two(a, short)))
   at(all, now + 4 * HOUR); a.buy(pieces(0.001), { at: now + HOUR })
-  const { now: then } = await look(first), { last, ...rest } = a.truth()
+  const { now: then } = await look(first), { last, byUs, ...rest } = a.truth()
   assert.deepEqual(then.coins[BNB], { ...rest, lastOther: first.coins[BNB].lastOther })
   assert.deepEqual(problemsWith(then, desks, { clock: (now + 4 * HOUR) * 1000 }), [])
   // It stays like that for as long as nobody comes. And then it knows again.
   const { now: quiet } = await look(then, at(all, now + 5 * HOUR))
-  assert.ok(!('last' in quiet.coins[BNB]))
+  assert.ok(!('last' in quiet.coins[BNB]) && !('byUs' in quiet.coins[BNB]))
   at(all, now + 6 * HOUR); a.buy(pieces(0.001))
   assert.deepEqual((await look(quiet)).now.coins[BNB], a.truth())
 })
@@ -443,7 +466,7 @@ test('waiting for a list that never comes stops after a day', async () => {
   const look = () => take(all, first, servers(all, a => two(a, { list: 0 })))
   assert.deepEqual((await look(at(all, now + 23 * HOUR))).now, first)
   const { now: then } = await look(at(all, now + 25 * HOUR))
-  for (const id of IDS) { const { last, ...rest } = all[id].truth(); assert.deepEqual(then.coins[id], { ...rest, lastOther: null }) }
+  for (const id of IDS) { const { last, byUs, ...rest } = all[id].truth(); assert.deepEqual(then.coins[id], { ...rest, lastOther: null }) }
 })
 
 test('after the last moment nothing more is asked', async () => {

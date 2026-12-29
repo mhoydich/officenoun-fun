@@ -73,6 +73,28 @@ test('somebody buys and then we do, and both are remembered', async () => {
   assert.deepEqual([c.last, c.lastOther], [iso(chain.now - 60), iso(chain.now - 900)])
 })
 
+test('it says whose the last trade was, and only when that is certain', async () => {
+  const { chain, first } = await started()
+  chain.at(chain.now + 1800).move('REPLYALL', { coins: 700, sol: 0.0001 }).move('UNDO', { who: OFFICE, coins: 700, sol: 0.0001 }).move('FLOOR13', { who: OFFICE, signer: 'somebody', coins: 700, sol: 0.0001 })
+  const { now } = await take(chain, first), { REPLYALL, UNDO, FLOOR13 } = now.coins
+  assert.deepEqual(now.coins, truth(chain))
+  assert.deepEqual([REPLYALL.byUs, UNDO.byUs], [false, true])
+  // Somebody bought us some. No light goes on for that, and it isn't down as ours or as theirs.
+  assert.equal(FLOOR13.last, iso(chain.now - 60)); assert.ok(!('byUs' in FLOOR13)); assert.equal(FLOOR13.lastOther, first.coins.FLOOR13.lastOther)
+  assert.deepEqual(problemsWith(now, staff, { clock: chain.now * 1000 }), [])
+})
+
+test('whose it was stays as it was until somebody trades', async () => {
+  const { chain, first } = await started(), { ours } = chain.places.UNDO, { byUs, ...was } = first.coins.REPLYALL
+  assert.ok(IDS.every(id => typeof first.coins[id].byUs === 'boolean'))
+  // We give some away. That isn't a trade.
+  put(chain.at(chain.now + 2 * HOUR).got, ours, 64, 5e6)
+  const { now } = await take(chain, { ...first, coins: { ...first.coins, REPLYALL: was } })
+  assert.notEqual(now.coins.UNDO.others, first.coins.UNDO.others); assert.equal(now.coins.UNDO.byUs, first.coins.UNDO.byUs)
+  // Numbers from before anybody wrote it down don't say, and that stays the same too.
+  assert.deepEqual(now.coins, { ...truth(chain), REPLYALL: { ...was, read: iso(chain.now) } })
+})
+
 test('fees are collected, and that is no trade', async () => {
   const { chain, first } = await started()
   chain.at(chain.now + 1800).move(BUSY, { who: 'the exchange', sol: -0.5 })
@@ -143,12 +165,27 @@ test("a list that's behind the money isn't believed", async () => {
   assert.deepEqual((await take(chain.at(chain.now + 1800), now)).now.coins, truth(chain))
 })
 
+test("when it's been too long to wait, a list that's behind still can't say whose the last trade was", async () => {
+  const { chain, first } = await started(), late = { behind: 100 }
+  chain.at(chain.now + 2 * HOUR).move('REPLYALL', { who: OFFICE, coins: 700, sol: 0.0001, at: chain.now - 700 })
+  for (const id of ['REPLYALL', 'UNDO']) chain.move(id, { coins: 9, sol: 0.0001 })
+  const { now } = await take(chain, first, two(chain, late, late)), says = (n, id) => [n.coins[id].last, n.coins[id].byUs]
+  assert.deepEqual([says(now, 'REPLYALL'), says(now, 'UNDO')], [[iso(chain.now - 700), undefined], [first.coins.UNDO.last, undefined]])
+  // Nobody comes, so there's nothing to look up, and it goes on not saying. Then somebody does.
+  const { now: quiet } = await take(chain.at(chain.now + 1800), now)
+  for (const id of ['REPLYALL', 'UNDO']) assert.ok(!('byUs' in quiet.coins[id]), id)
+  for (const id of ['REPLYALL', 'UNDO']) chain.move(id, { coins: 5, sol: 0.0001 })
+  assert.deepEqual((await take(chain, quiet)).now.coins, truth(chain))
+})
+
 test('money dropped into the pool without a word holds things up for an hour and no longer', async () => {
   const { chain, first } = await started(), box = chain.places[BUSY].solVault
   put(chain.at(chain.now + 1800).got, box, 64, Math.round(first.coins[BUSY].sol * 1e9) + 5e6)
   const { now } = await take(chain, first)
   assert.deepEqual(now.coins[BUSY], first.coins[BUSY])
-  assert.deepEqual((await take(chain.at(chain.now + 1800), now)).now.coins, truth(chain))
+  // By then nobody can say that it wasn't a trade, so it doesn't say whose the last one was any more.
+  const { now: then } = await take(chain.at(chain.now + 1800), now), { byUs, ...rest } = chain.truth(BUSY)
+  assert.equal(byUs, first.coins[BUSY].byUs); assert.deepEqual(then.coins, { ...truth(chain), [BUSY]: rest })
 })
 
 test('a server that never answers is left alone after two tries', async () => {

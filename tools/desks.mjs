@@ -209,10 +209,12 @@ export const worthOpening = (c, list) => [...new Set(list.filter(l => PLACES[c.i
 //   trade   money went in and coins came out, or the other way round. Somebody who buys and sells the same
 //           coins in one go ends where they started, and that isn't one
 //   ours    one of our wallets sent it, or was at either end of the coins that moved
+//   byUs    true if one of our wallets sent it, false if they had nothing to do with it, and otherwise not there
 //   left    what it left behind
 export function whatHappened(c, receipt) {
   const { keeper, pool } = PLACES[c.id], coin = BigInt(c.address), signed = w => BigInt.asIntN(256, w)
-  let money = 0n, coins = 0n, left = null, ours = WALLETS.includes(receipt.from.toLowerCase())
+  const sent = WALLETS.includes(receipt.from.toLowerCase())
+  let money = 0n, coins = 0n, left = null, ours = sent
   for (const { address, topics, data } of receipt.logs) {
     const w = words(data)
     if (BigInt(address) === coin && topics[0] === MOVED) ours ||= topics.slice(1).some(t => WALLETS.some(wallet => BigInt(wallet) === BigInt(t)))
@@ -222,5 +224,5 @@ export function whatHappened(c, receipt) {
     if (topics[0] === SOLD && w[1] === coin) { money -= w[4]; coins += w[3] }
     if (topics[0] === OUT && w[0] === coin) left = String(w[1])
   }
-  return { trade: money > 0n && coins < 0n || money < 0n && coins > 0n, ours, left, block: Number(receipt.blockNumber) }
+  return { trade: money > 0n && coins < 0n || money < 0n && coins > 0n, ours, byUs: sent || (ours ? undefined : false), left, block: Number(receipt.blockNumber) }
 }

@@ -22,6 +22,8 @@ const DAY = 24 * 60 * 60
 
 const iso = seconds => new Date(seconds * 1000).toISOString().slice(0, 19) + 'Z'
 const secs = text => Date.parse(text) / 1000
+// Whether the last trade was ours goes next to when it was, and only if we're certain.
+const whose = (last, byUs) => last && byUs !== undefined ? { byUs } : {}
 
 // ---------------------------------------------------------------- the money
 
@@ -76,14 +78,16 @@ async function goesUpTo(coins, list, look) {
   return false
 }
 
-// The last trade by anybody and the last by somebody else, going back as far as `since`. The first
-// reader goes back as far as it remembers, and the next one carries on from there if it has to.
+// The last trade by anybody, with whose it was if that's certain, and the last by somebody else, going back as
+// far as `since`. The first reader goes back as far as it remembers, and the next one carries on from there if
+// it has to.
 //
 // A server's lists can be a few seconds behind its accounts. If we believed one that's behind, we'd miss a
-// trade and never look again, because next time the money would be the same. So `coins` is how many should
-// be in the curve after the newest transaction, or null when any list will do.
-async function readTrades(c, since, at, coins, readers, say) {
-  const found = { last: null, lastOther: null }
+// trade and never look again, because next time the money would be the same. So the newest transaction should
+// have left as many in the curve as we counted, which is `coins`. `fits` is whether it did. A list that
+// doesn't fit is only any use when we aren't being `strict`.
+async function readTrades(c, since, at, coins, strict, readers, say) {
+  const found = { last: null, lastOther: null, byUs: undefined, fits: false }
   let opened = 0, before, why = new Error('nobody remembers that far back')
   const done = () => {
     say(`${c.id}: opened ${opened}, last trade ${found.last ? iso(found.last) : 'none'}, by somebody else ${found.lastOther ? iso(found.lastOther) : 'none'}`)
@@ -102,9 +106,11 @@ async function readTrades(c, since, at, coins, readers, say) {
       const some = await r.ask('getSignaturesForAddress', [c.place.curve, { limit: 1000, ...(before && { before }) }])
       const back = found.last ? Math.max(since, at - DAY) : since
       const list = some.filter(t => !t.err && t.blockTime >= back && t.blockTime <= at)
-      if (!before && coins !== null && !await goesUpTo(coins, list, look)) throw new Error(`${r.name}'s list isn't up to date yet`)
+      if (!before) found.fits = await goesUpTo(coins, list, look)
+      if (strict && !found.fits) throw new Error(`${r.name}'s list isn't up to date yet`)
       const here = await lastTrades(list, look, at - DAY)
-      found.last ??= here.last; found.lastOther ??= here.lastOther
+      if (!found.last) ({ last: found.last, byUs: found.byUs } = here)
+      found.lastOther ??= here.lastOther
       const oldest = some.at(-1)
       if (found.lastOther || oldest && (oldest.blockTime < since || found.last && oldest.blockTime < at - DAY)) return done()
       before = oldest?.signature || before
@@ -126,7 +132,7 @@ async function readSolana({ coins, readers, now, say, roll }) {
   for (const c of line) try {
     const { sol, others, coins: left, at } = money[c.id], o = c.old
     if (o && secs(o.read) > at) throw new Error('what we have is newer')
-    let last = o ? o.last : null, lastOther = o ? o.lastOther : null
+    let last = o ? o.last : null, lastOther = o ? o.lastOther : null, byUs = o?.byUs
     // If the money and the shares are exactly what they were, to the last billionth, nobody has traded
     // it and there's nothing to look up. (Curves round every trade in their own favour, so buying and
     // selling the same coins never leaves things quite as they were.)
@@ -134,25 +140,27 @@ async function readSolana({ coins, readers, now, say, roll }) {
       // A list that still doesn't fit after an hour isn't slow. Somebody has given the curve something
       // without going through it, and that's no reason to wait.
       const strict = o && o.sol !== sol && at - secs(o.read) < 60 * 60
-      const found = await readTrades(c, o ? secs(o.read) - 10 * 60 : secs(c.started) - 60, at, strict ? left : null, readers, say)
-      if (found.last && !(last && secs(last) > found.last)) last = iso(found.last)
+      const found = await readTrades(c, o ? secs(o.read) - 10 * 60 : secs(c.started) - 60, at, left, strict, readers, say)
+      if (found.last && !(last && secs(last) > found.last)) { last = iso(found.last); byUs = found.byUs }
       if (found.lastOther) lastOther = iso(found.lastOther)
+      // The money has changed and the list doesn't go up to that, so there may have been another one since.
+      if (!found.fits && o?.sol !== sol) byUs = undefined
     }
     if (lastOther && secs(lastOther) < at - DAY) lastOther = null
-    fresh[c.id] = { sol, others, last, lastOther, read: iso(at) }
+    fresh[c.id] = { sol, others, last, ...whose(last, byUs), lastOther, read: iso(at) }
   } catch (e) { say(`${c.id} keeps its last numbers: ${e.message}`) }
   return { fresh, price }
 }
 
 // ---------------------------------------------------------------- the four desks on other chains
 
-// The last trade by anybody and the last by somebody else, going back from the moment of the reading as far as
-// `since`, or as far as this reader can. `whole` is whether that was all the way.
+// The last trade by anybody, with whose it was if that's certain, and the last by somebody else, going back from
+// the moment of the reading as far as `since`, or as far as this reader can. `whole` is whether that was all the way.
 //
 // The newest one has to have left things just as they are now. If it didn't, the list's behind, and believing
 // it would mean missing a trade. `seen` is whether we came to that one.
 async function tradesAway(c, { at, block, left }, since, r) {
-  const back = Math.max(since, at - r.back), found = { last: null, lastOther: null, whole: back === since, seen: false, opened: 0 }
+  const back = Math.max(since, at - r.back), found = { last: null, lastOther: null, byUs: undefined, whole: back === since, seen: false, opened: 0 }
   const open = async (method, params) => {
     const it = await r.ask(method, params)
     if (!it) throw new Error(`${r.name} has lost something it told us about`)
@@ -175,7 +183,7 @@ async function tradesAway(c, { at, block, left }, since, r) {
       }
       if (!did.trade || did.ours && found.last) continue
       const when = await timeOf(did.block)
-      found.last ??= when
+      if (!found.last) { found.last = when; found.byUs = did.byUs }
       if (!did.ours) return { ...found, lastOther: when }
     }
     const began = await timeOf(from)
@@ -204,7 +212,7 @@ async function readDesk(c, { old: o, readers, now, say }) {
   try {
     const { much, others, mark, at } = there
     if (o && secs(o.read) > at) throw new Error('what we have is newer')
-    let last = o?.last, lastOther = o?.lastOther
+    let last = o?.last, lastOther = o?.lastOther, byUs = o?.byUs
     // If the mark's just what it was nobody has traded it, however long it's been, and there's nothing to look up.
     if (o?.mark !== mark) {
       const since = o ? secs(o.read) - 60 : secs(c.started) - 60
@@ -219,11 +227,13 @@ async function readDesk(c, { old: o, readers, now, say }) {
       if (found?.last) last = iso(found.last)
       // Somebody's been, and nobody can tell us when any more. So it says nothing about it until the next time.
       else if (!found?.whole) last = undefined
+      // Whose it was only goes down if that trade's the one that left things as they are, or we've seen what did.
+      byUs = found?.seen ? found.byUs : undefined
       if (found?.lastOther) lastOther = iso(found.lastOther)
       say(`${c.id}: opened ${found?.opened ?? 0}, last trade ${last || "is something we didn't see"}, by somebody else ${lastOther || 'none'}`)
     }
     if (!lastOther || secs(lastOther) < at - DAY) lastOther = null
-    return { price, fresh: { [kind]: much, others, ...(last && { last }), lastOther, read: iso(at), mark } }
+    return { price, fresh: { [kind]: much, others, ...(last && { last }), ...whose(last, byUs), lastOther, read: iso(at), mark } }
   } catch (e) { say(`${c.id} keeps its last numbers: ${e.message}`) }
   return { price }
 }

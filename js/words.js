@@ -64,6 +64,9 @@ export function stillDark(all, here, floor, owl) {
 export const inIt = (who, { much, cents }) => much <= 0 ? "nothing. there's no money in it." : `${cents < 1 ? 'less than a cent' : cash(cents)}. ${
   who.kind === 'pool' ? "that's the sol in its own pool. we don't count the ones other people have made." : `that's all the money really in it${who.pool === 'ours' ? ', and the office could take it out' : ''}.`}`
 
+// When it was last traded, and whose trade that was if we know. Some of them are ours.
+export const lastTrade = ({ last, byUs }) => day(Date.parse(last)) + (typeof byUs === 'boolean' ? `. that was ${byUs ? 'us' : 'somebody else'}.` : '')
+
 // How many of an old one have left the office. One of them left whole, on the day it was made.
 const allGone = who => who.out >= who.made
 export const wentOut = who => !who.out ? 'none of them.' : `${allGone(who) ? 'all ' : ''}${many(who.out)} of them.`

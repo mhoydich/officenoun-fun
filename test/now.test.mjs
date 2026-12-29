@@ -28,7 +28,8 @@ test('they are laid out as the page expects, one coin to a line', () => {
   for (const [id, n] of Object.entries(now.coins)) {
     const c = read.find(c => c.id === id), desk = c.kind === 'desk'
     // A desk on another chain has a mark as well, and leaves out its last trade when nobody can say when that was.
-    assert.deepEqual(Object.keys(n), [kindOf(c), 'others', ...(desk && !('last' in n) ? [] : ['last']), 'lastOther', 'read', ...(desk ? ['mark'] : [])], id)
+    // Whose the last trade was comes right after it, for anybody we're certain about.
+    assert.deepEqual(Object.keys(n), [kindOf(c), 'others', ...(desk && !('last' in n) ? [] : ['last']), ...('byUs' in n ? ['byUs'] : []), 'lastOther', 'read', ...(desk ? ['mark'] : [])], id)
   }
   assert.equal(text, written(now))
 })
@@ -52,6 +53,7 @@ test("numbers that can't be right are turned away", () => {
     'traded before it was made': (n, c) => { c.last = '2020-01-01T00:00:00Z' }, 'traded after it was read': (n, c) => { c.last = later },
     'traded by somebody else but by nobody': (n, c) => { c.last = null; c.lastOther = c.read }, "somebody else's trade is days old": (n, c) => { c.lastOther = c.last = '2026-12-20T00:00:00Z' },
     'no word about somebody else': (n, c) => { delete c.lastOther },
+    'maybe by us': (n, c) => { c.byUs = 'maybe' }, 'by nobody knows whom': (n, c) => { c.byUs = null }, 'by us, but never': (n, c) => { c.last = c.lastOther = null; c.byUs = true },
     'free sol': n => { n.solUsd = 0 }, 'no price': n => { n.solUsd = null }, 'no price time': n => { n.solUsdRead = null }, 'no time': n => { n.read = '' },
     'free eth': n => { n.ethUsd = 0 }, 'an eth for nothing': n => { n.ethUsd = null }, 'an eth from no time at all': n => { delete n.ethUsdRead }, 'only the time of a bnb': n => { delete n.bnbUsd }, 'a bnb for a million': n => { n.bnbUsd = 1e6 },
     'a coin we never made': (n, c) => { n.coins.SOMEBODY = c }, 'one of the old ones': (n, c) => { n.coins.HELLO = c }, 'somebody missing': (n, c, kind, id) => { delete n.coins[id] },
@@ -61,8 +63,11 @@ test("numbers that can't be right are turned away", () => {
   for (const id of [solana, desk, 'OFFICEDESK-BNB']) for (const [what, change] of Object.entries(BAD)) assert.ok(wrong(change, id) > 0, `${id}: ${what}`)
   // A curve can't have very much in it, and a pool can.
   for (const [id, much, bad] of [[solana, 500, true], ['OFFICEDESK-BNB', 500, true], [desk, 500, false], ['OFFICENOUN', 500, false]]) assert.equal(wrong((n, c, kind) => { c[kind] = much }, id) > 0, bad, id)
+  // Whose the last trade was can be ours, or somebody else's, or left out.
+  for (const id of [solana, desk]) for (const said of [{ byUs: true }, { byUs: false }, {}]) assert.equal(wrong((n, c) => { delete c.byUs; Object.assign(c, { last: c.read, lastOther: null }, said) }, id), 0, id)
   // Only a desk may say nothing about its last trade, and it always has to have a mark.
-  assert.equal(wrong((n, c) => { delete c.last }, desk), 0); assert.ok(wrong((n, c) => { delete c.last }, solana) > 0)
+  const lost = (n, c) => { delete c.last; delete c.byUs }
+  assert.equal(wrong(lost, desk), 0); assert.ok(wrong(lost, solana) > 0)
   for (const mark of [undefined, '', 5]) assert.ok(wrong((n, c) => { c.mark = mark }, desk) > 0)
   for (const nothing of [null, undefined, 'no', {}, []]) assert.ok(problemsWith(nothing, list, { clock }).length > 0)
 })

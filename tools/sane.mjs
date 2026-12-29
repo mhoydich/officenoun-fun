@@ -44,6 +44,8 @@ export function problemsWith(now, staff, { missing = false, clock = Date.now() }
     if (!time(`${c.id} read`, n.read) || !lost && !time(`${c.id} last`, n.last, true) || !time(`${c.id} lastOther`, n.lastOther, true)) continue
     if (n.read > now.read) wrong.push(`${c.id} was read after everything was`)
     if (n.last && (n.last > n.read || Date.parse(n.last) < Date.parse(c.started) - 60000)) wrong.push(`${c.id} was last traded at ${n.last}, which can't be right`)
+    // Whose the last trade was is left out unless we're certain, so if it's there it's yes or no.
+    if ('byUs' in n && !(n.last && typeof n.byUs === 'boolean')) wrong.push(`${c.id} says ${n.byUs} about whether its last trade was ours`)
     if (n.lastOther && !lost && (!n.last || n.lastOther > n.last)) wrong.push(`${c.id} was traded by somebody else after its last trade`)
     if (n.lastOther && Date.parse(n.read) - Date.parse(n.lastOther) > DAY) wrong.push(`${c.id} has an old trade down as somebody else's today`)
   }

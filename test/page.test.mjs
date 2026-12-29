@@ -8,7 +8,7 @@ import { change, inside, tidy, together } from '../js/money.js'
 import { ROUND } from '../js/owl.js'
 import { basement, tower } from '../js/plan.js'
 import * as scene from '../js/scene.js'
-import { amount, cash, clock, counted, day, inIt, joke, onDesk, promise, read, readAt, sending, stillDark, subtitle, wall, wentOut } from '../js/words.js'
+import { amount, cash, clock, counted, day, inIt, joke, lastTrade, onDesk, promise, read, readAt, sending, stillDark, subtitle, wall, wentOut } from '../js/words.js'
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const { staff, floors } = json('../data/staff.json'), now = json('../data/now.json')
@@ -56,7 +56,7 @@ test('numbers from before the new desks still work, and the page says it could n
 
 // Made-up numbers for everybody, so these don't depend on what's really in there today.
 const good = { read: '2026-12-29T09:20:00Z', solUsd: 60, solUsdRead: '2026-12-29T09:19:00Z', ethUsd: 1500, ethUsdRead: '2026-12-29T09:19:00Z', bnbUsd: 450, bnbUsdRead: '2026-12-29T09:19:00Z', coins: Object.fromEntries(staff.filter(c => c.kind !== 'old').map((c, i) => [c.id, {
-  [c.chain === 'Solana' ? 'sol' : c.chain === 'BNB Chain' ? 'bnb' : 'eth']: i % 7 / 90, others: i % 5 / 4, last: i % 6 ? '2026-12-29T08:13:00Z' : null, lastOther: i % 6 === 1 ? '2026-12-29T08:13:00Z' : null, read: '2026-12-29T09:20:00Z' }])) }
+  [c.chain === 'Solana' ? 'sol' : c.chain === 'BNB Chain' ? 'bnb' : 'eth']: i % 7 / 90, others: i % 5 / 4, last: i % 6 ? '2026-12-29T08:13:00Z' : null, ...(i % 6 > 1 && i % 6 < 5 && { byUs: i % 6 < 4 }), lastOther: i % 6 === 1 ? '2026-12-29T08:13:00Z' : null, read: '2026-12-29T09:20:00Z' }])) }
 
 test('numbers that are any good get to the page just as they are', () => {
   assert.deepEqual(tidy(good), good)
@@ -70,7 +70,7 @@ test("rubbish in the numbers never gets as far as the page, and doesn't spoil th
   const DAFT = /NaN|undefined|null|infinity|invalid|object|\$-|-\d+(\.\d+)? (cents|sol|eth|bnb)|e\+/i
   const say = n => staff.map(c => {
     const held = inside(n, c.id), v = n.coins[c.id]
-    const said = [...onDesk(c, held), held && inIt(c, held), held && read(held.read, held.priced, held.kind), held && counted([held]), v?.last && day(Date.parse(v.last)), v?.lastOther && day(Date.parse(v.lastOther))]
+    const said = [...onDesk(c, held), held && inIt(c, held), held && read(held.read, held.priced, held.kind), held && counted([held]), v?.last && lastTrade(v), v?.lastOther && day(Date.parse(v.lastOther))]
     for (const text of said) if (text) assert.doesNotMatch(text, DAFT, c.id)
     return held
   })
@@ -81,9 +81,14 @@ test("rubbish in the numbers never gets as far as the page, and doesn't spoil th
     assert.deepEqual(say(tidy(useless)).filter(Boolean), [], JSON.stringify(useless).slice(0, 200))
   // The money's all right in these, and only the rest of it is wrong.
   for (const bad of ['x', 3, null, {}, '2099-01-01T00:00:00Z', '<b>hi</b>']) {
-    const n = tidy(each(v => ({ ...v, last: bad, lastOther: bad, others: bad === 3 ? 3 : 'x' })))
+    const n = tidy(each(v => ({ ...v, last: bad, byUs: true, lastOther: bad, others: bad === 3 ? 3 : 'x' })))
     assert.equal(say(n).filter(Boolean).length, 67)
-    for (const v of Object.values(n.coins)) assert.deepEqual([v.last, v.lastOther, v.others], [null, null, null])
+    for (const v of Object.values(n.coins)) { assert.deepEqual([v.last, v.lastOther, v.others], [null, null, null]); assert.ok(!('byUs' in v)) }
+  }
+  // Only a plain yes or no says whose a trade was.
+  for (const bad of ['true', 'x', 0, 1, null, [], {}]) {
+    const { byUs, ...rest } = good.coins.UNDO, { UNDO } = tidy({ ...good, coins: { UNDO: { ...rest, last: good.read, byUs: bad } } }).coins
+    assert.deepEqual(UNDO, { ...rest, last: good.read }); assert.equal(lastTrade(UNDO), day(at))
   }
   // One that's broken, and everybody else is as they were.
   const { PING, ...others } = tidy({ ...good, coins: { ...good.coins, PING: { sol: 'x' }, constructor: 5, SOMEBODY: null } }).coins, { PING: was, ...rest } = good.coins
@@ -198,6 +203,14 @@ test('nobody says that a pool is all the money there is, because other people ca
   const print = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
   assert.match(print, /that's all there is, apart from any pool somebody else has made\./)
 })
+
+test('the last trade says whose it was when we know, and only the day when we do not', () => everywhere(() => {
+  const last = '2026-12-28T07:30:00Z'
+  assert.equal(lastTrade({ last, byUs: true }), `${day(Date.parse(last))}. that was us.`)
+  assert.equal(lastTrade({ last, byUs: false }), `${day(Date.parse(last))}. that was somebody else.`)
+  assert.equal(lastTrade({ last }), day(Date.parse(last)))
+  assert.match(day(Date.parse(last)), /^december 27\b/) // it was still the day before in El Segundo
+}))
 
 test('the line about the owl takes you where he is, or where he is about to be', () => {
   const asFloor = r => ({ floor: r.floor, cells: r.spots }), up = tower(floors).rows.map(asFloor).reverse(), down = basement(floors).rows.map(asFloor).reverse()
