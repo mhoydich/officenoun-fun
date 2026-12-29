@@ -92,7 +92,7 @@ function lay() {
   size($('far')); size($('near'))
 
   wings[0].scene = makeScene(wings[0].canvas, wings[0].rows, bx, g => {
-    roofAt = roof(g, bx, letters); block(g, bx, plans.up, wide); shell(g, bx, plans.up, big ? 1 : -1)
+    roofAt = roof(g, bx, letters); block(g, bx, plans.up, wide, big ? 1 : -1); shell(g, bx, plans.up, big ? 1 : -1)
     lobby(g, bx, plans.up, wide); pavement(g, bx, plans.up, wide); counter(g, bx, plans.up.lobby)
     for (const l of letters.lit) g.drawImage(l.picture, roofAt.x + l.x, roofAt.y)
   })
