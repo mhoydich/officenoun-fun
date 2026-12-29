@@ -142,11 +142,19 @@ test('everybody says who they are once', () => {
     assert.equal(subtitle(c).split(name).length, 2, subtitle(c))
     // Their file has their name over the line already. It says the rest of it, and there always is some.
     assert.ok(c.line.endsWith(joke(c)) && joke(c).length > 9, c.id)
+    // A sentence can have the name in it. But the name's never all that the first one says, there or on the board.
+    for (const said of [joke(c), joke(c, [c.name])]) for (const end of ['.', '?', '!', ' desk.']) assert.ok(!said.replace(/^(a|an|the) /, '').startsWith(name + end), `${c.name}: ${said}`)
   }
   assert.equal(subtitle(find('MODEL')), 'the model. a little house, not a listing.')
   assert.equal(joke(find('MODEL')), 'a little house, not a listing.')
   assert.equal(subtitle(find('CIRCLEBACK')), "let's circle back. we won't.")
   assert.equal(joke(find('CIRCLEBACK')), "let's circle back. we won't.")
+  assert.equal(subtitle(find('DRAFTING')), 'the drafting desk. final, final two, final this time.')
+  assert.equal(joke(find('DRAFTING')), 'final, final two, final this time.')
+  assert.equal(subtitle(find('OFFICENOUN')), 'office noun. the main one, on pump.fun. it got the corner office.')
+  // The board doesn't have what a Chinese name means on it, so there the line has to say it.
+  const goat = staff.find(c => c.say && joke(c) !== c.line)
+  assert.equal(joke(goat, [goat.name]), goat.line)
 })
 
 test('a caption never gives an amount without its sol and when it was read, or one we could not read', () => {
@@ -154,7 +162,7 @@ test('a caption never gives an amount without its sol and when it was read, or o
     const held = inside(full, c.id), [money, small, note] = onDesk(c, held && { ...held, read: Date.now() - 60000 })
     assert.equal(note, c.note ? `${c.note}.` : '', c.id)
     if (c.kind === 'old') { assert.deepEqual([money, small], ['nothing on the desk.', ''], c.id); continue }
-    assert.equal(money, `${held.much > 0 ? held.cents < 1 ? 'less than a cent' : cash(held.cents) : 'nothing'} on the desk.`, c.id)
+    assert.equal(money, `${held.much > 0 ? held.cents < 1 ? 'less than a cent' : cash(held.cents) : 'nothing'} ${c.kind === 'pool' ? 'in its own pool' : 'on the desk'}.`, c.id)
     if (held.much > 0) assert.match(small, new RegExp(`^[\\d.]+ ${c.kind !== 'desk' ? 'sol' : c.chain === 'BNB Chain' ? 'bnb' : 'eth'} at \\d+:\\d\\d\u00a0[ap]m\\.$`), c.id)
     assert.deepEqual(onDesk(c, null), ['', '', note], c.id)
   }
@@ -164,6 +172,7 @@ test('a caption never gives an amount without its sol and when it was read, or o
   assert.equal(sol(0.0001, old)[0], '1 cent on the desk.')
   assert.equal(sol(0.00001, old)[0], 'less than a cent on the desk.')
   assert.deepEqual(sol(0, old).slice(0, 2), ['nothing on the desk.', ''])
+  assert.equal(onDesk(find('OFFICENOUN'), { much: 107.373120065, kind: 'sol', cents: 639944, read: was })[0], '$6,399.44 in its own pool.')
 })
 
 test('a time says whose it is, to anybody whose own clock says something else', () => {

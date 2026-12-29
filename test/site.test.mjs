@@ -141,9 +141,13 @@ test('the directory board says what the staff list says', t => {
   // Writes the board again in a folder of its own, and nothing should change. If this fails: node tools/board.mjs
   const folder = mkdtempSync(join(tmpdir(), 'board-'))
   t.after(() => rmSync(folder, { recursive: true }))
-  for (const f of ['index.html', 'data/staff.json', 'tools/board.mjs']) cpSync(join(ROOT, f), join(folder, f))
+  for (const f of ['index.html', 'data/staff.json', 'js/words.js', 'tools/board.mjs']) cpSync(join(ROOT, f), join(folder, f))
   execFileSync(process.execPath, [join(folder, 'tools/board.mjs')])
   assert.ok(readFileSync(join(folder, 'index.html'), 'utf8') === open('index.html'), 'index.html and data/staff.json disagree. run node tools/board.mjs')
+  // With scripts turned off their line's right under their name, so it doesn't start by saying it again.
+  const plain = text => text.replace(/^(a|an|the) /, ''), lines = [...open('index.html').matchAll(/<li><a href="#[^"]*"><b>(.*?)<\/b> <span>(.*?)<\/span><\/a>/g)]
+  assert.equal(lines.length, list.shown)
+  for (const [, name, line] of lines) assert.ok(!plain(line).startsWith(plain(name) + '.'), `${name}: ${line}`)
 })
 
 // ---------------------------------------------------------------- what it loads, and where it points
