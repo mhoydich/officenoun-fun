@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { between, setOffFrom } from '../js/finger.js'
+import { between, setOffFrom, wasTap } from '../js/finger.js'
 import { PITCH, WIDE, basement, tower } from '../js/plan.js'
 
 const { floors } = JSON.parse(readFileSync(new URL('../data/staff.json', import.meta.url), 'utf8'))
@@ -27,4 +27,12 @@ test("a mouse has still been past everybody when the page was too busy to notice
   assert.deepEqual(met(up, setOffFrom(f, 5000, gone), { x: 16, y: y + 3 * PITCH }, 1), [third.list[0].id])
   // A finger can't rest and be somewhere else, so it always goes from the last place we heard of.
   assert.deepEqual(setOffFrom({ ...f, mouse: false }, 5000, gone), f.at)
+})
+
+test('how long a tap took is the time the finger was down, however long the page took to notice', () => {
+  const f = { was: true, far: false, t: 5000 }, up = ms => ({ timeStamp: f.t + ms })
+  for (const ms of [0, 60, 250, 699]) assert.ok(wasTap(f, up(ms)), `${ms} ms`)
+  // Held down, or gone along the floor, or on a window that was dark, it isn't one.
+  assert.ok(!wasTap(f, up(700)) && !wasTap(f, up(4000)))
+  assert.ok(!wasTap({ ...f, far: true }, up(60)) && !wasTap({ ...f, was: false }, up(60)))
 })

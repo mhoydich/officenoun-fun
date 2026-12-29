@@ -16,6 +16,10 @@ export function windowAt(rows, x, y, slack = 0) {
 // the screen that counts. It's never the place it's got to: the page may only have been busy, and it's been past somebody since.
 export const setOffFrom = (f, now, spot) => f.mouse && now - f.seen > 250 ? spot(f.last) : f.at
 
+// Whether that was a tap on somebody whose light was on already. It goes by the finger's own time, and not by when we got
+// round to it: the first one to lift starts the sound, and that can hold a page up for longer than a tap takes.
+export const wasTap = (f, e) => f.was && !f.far && e.timeStamp - f.t < 700
+
 // Fingers get reported a few times a frame at best. A quick one can cross three windows between two reports.
 export function between(rows, a, b, slack) {
   const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3)), list = []

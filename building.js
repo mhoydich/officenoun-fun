@@ -8,7 +8,7 @@ import * as steps from './js/dance.js'
 import { makeSky } from './js/sky.js'
 import { makeAcross } from './js/across.js'
 import { makeCaption } from './js/caption.js'
-import { between, setOffFrom, windowAt } from './js/finger.js'
+import { between, setOffFrom, wasTap, windowAt } from './js/finger.js'
 import { makeGuard } from './js/guard.js'
 import { inside, tidy, together } from './js/money.js'
 import { keepStill, swing } from './js/lights.js'
@@ -265,7 +265,7 @@ for (const w of wings) {
     if (e.button || e.target.closest('.door')) return
     const mouse = e.pointerType === 'mouse', now = performance.now(), at = spot(w, e), c = windowAt(w.rows, at.x, at.y, slack(e))
     // A finger that's only stopping the page from rolling doesn't want a file.
-    fingers.set(e.pointerId, { mouse, at, c, was: !!c && c.on && (mouse || now - scrolled > 160), from: [e.clientX, e.clientY], t: now, far: false, seen: now, last: onScreen(e) })
+    fingers.set(e.pointerId, { mouse, at, c, was: !!c && c.on && (mouse || now - scrolled > 160), from: [e.clientX, e.clientY], t: e.timeStamp, far: false, seen: now, last: onScreen(e) })
     look(e)
     if (c && !hailed && !(mouse && c.on)) pass(c)
   })
@@ -273,7 +273,7 @@ for (const w of wings) {
     if (across.busy) return
     const mouse = e.pointerType === 'mouse', now = performance.now()
     let f = fingers.get(e.pointerId)
-    if (!f) { if (!mouse) return; f = { mouse, at: spot(w, e), c: null, from: [e.clientX, e.clientY], t: now, far: true, seen: now, last: onScreen(e) }; fingers.set(e.pointerId, f) }
+    if (!f) { if (!mouse) return; f = { mouse, at: spot(w, e), c: null, from: [e.clientX, e.clientY], t: e.timeStamp, far: true, seen: now, last: onScreen(e) }; fingers.set(e.pointerId, f) }
     f.at = setOffFrom(f, now, q => spot(w, q)); f.last = onScreen(e); f.seen = now
     if (Math.hypot(e.clientX - f.from[0], e.clientY - f.from[1]) > 9) f.far = true
     if (hailed && !f.far) return
@@ -297,7 +297,7 @@ for (const w of wings) {
     if (!f) return
     // The file waits for the click that comes next, or that click would land on the paper.
     handled = now
-    tapped = tap && f.was && !f.far && now - f.t < 700 ? f.c : null
+    tapped = tap && wasTap(f, e) ? f.c : null
     if (waiting) { caption.ask(waiting); waiting = null }
     if (tap && f.far && f.c && !f.mouse) bringUp(f.c.row)
     f.far = true
