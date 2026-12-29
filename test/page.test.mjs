@@ -8,7 +8,7 @@ import { change, inside, tidy, together } from '../js/money.js'
 import { ROUND } from '../js/owl.js'
 import { basement, tower } from '../js/plan.js'
 import * as scene from '../js/scene.js'
-import { amount, cash, clock, counted, day, inIt, joke, onDesk, promise, read, readAt, sending, stillDark, subtitle, wall, wentOut } from '../js/words.js'
+import { amount, andTheRest, cash, clock, counted, day, inIt, joke, lastTrade, onDesk, promise, read, readAt, sending, stillDark, subtitle, wall, wentOut } from '../js/words.js'
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const { staff, floors } = json('../data/staff.json'), now = json('../data/now.json')
@@ -36,6 +36,23 @@ test('the tin has exactly what the desks add up to', () => {
   assert.equal(together(Array(3).fill(inside(bit, 'PING'))), 0)
 })
 
+test('the tin says where the rest of the hundred are, but only when it really comes to that', () => {
+  const list = json('../data/staff.json'), says = (n, more) => andTheRest({ ...list, ...more }, id => inside(n, id))
+  const without = id => { const { [id]: gone, ...coins } = full.coins; assert.ok(gone); return { ...full, coins } }
+  const own = `office noun keeps its own money: ${cash(inside(full, 'OFFICENOUN').cents)}, up in the corner office.`
+  const rest = "thirteen old ones never had a market, and twenty more are locked in storage. that's the hundred."
+  assert.deepEqual(says(full), [own, rest])
+  assert.equal(66 + 1 + 13 + 20, list.made) // the four numbers it gives, the tin's own among them
+  // Somebody hasn't been read, so nobody can say it's all there. If it's OFFICENOUN, nothing's said about its money.
+  for (const id of ['PING', 'OFFICEDESK-BNB']) assert.deepEqual(says(without(id)), [own], id)
+  assert.deepEqual(says({ ...full, ethUsd: undefined }), [own])
+  assert.deepEqual(says(without('OFFICENOUN')), [])
+  // The list says one thing and we say another.
+  for (const more of [{ storage: 19 }, { made: 99 }, { staff: staff.filter(c => c.id !== 'HELLO') }, { staff: [...staff, { ...find('PING') }] }]) assert.deepEqual(says(full, more), [own])
+  // Somebody makes another one, and puts it away.
+  assert.equal(says(full, { made: 101, storage: 21 })[1], "thirteen old ones never had a market, and twenty-one more are locked in storage. that's all 101.")
+})
+
 test('what a coin has in it is worked out at its own price, whichever chain it is on', () => {
   const prices = { solUsd: 60, solUsdRead: '2026-12-29T09:00:00Z', ethUsd: 1500, ethUsdRead: '2026-12-29T09:10:00Z', bnbUsd: 450, bnbUsdRead: '2026-12-29T09:05:00Z' }
   const n = { read: '2026-12-29T09:20:00Z', ...prices, coins: { PING: { sol: 0.0118, ...spare }, 'OFFICEDESK-BASE': { eth: 0.0642, ...spare }, 'OFFICEDESK-BNB': { bnb: 0.2126, ...spare } } }
@@ -56,7 +73,7 @@ test('numbers from before the new desks still work, and the page says it could n
 
 // Made-up numbers for everybody, so these don't depend on what's really in there today.
 const good = { read: '2026-12-29T09:20:00Z', solUsd: 60, solUsdRead: '2026-12-29T09:19:00Z', ethUsd: 1500, ethUsdRead: '2026-12-29T09:19:00Z', bnbUsd: 450, bnbUsdRead: '2026-12-29T09:19:00Z', coins: Object.fromEntries(staff.filter(c => c.kind !== 'old').map((c, i) => [c.id, {
-  [c.chain === 'Solana' ? 'sol' : c.chain === 'BNB Chain' ? 'bnb' : 'eth']: i % 7 / 90, others: i % 5 / 4, last: i % 6 ? '2026-12-29T08:13:00Z' : null, lastOther: i % 6 === 1 ? '2026-12-29T08:13:00Z' : null, read: '2026-12-29T09:20:00Z' }])) }
+  [c.chain === 'Solana' ? 'sol' : c.chain === 'BNB Chain' ? 'bnb' : 'eth']: i % 7 / 90, others: i % 5 / 4, last: i % 6 ? '2026-12-29T08:13:00Z' : null, ...(i % 6 > 1 && i % 6 < 5 && { byUs: i % 6 < 4 }), lastOther: i % 6 === 1 ? '2026-12-29T08:13:00Z' : null, read: '2026-12-29T09:20:00Z' }])) }
 
 test('numbers that are any good get to the page just as they are', () => {
   assert.deepEqual(tidy(good), good)
@@ -70,7 +87,7 @@ test("rubbish in the numbers never gets as far as the page, and doesn't spoil th
   const DAFT = /NaN|undefined|null|infinity|invalid|object|\$-|-\d+(\.\d+)? (cents|sol|eth|bnb)|e\+/i
   const say = n => staff.map(c => {
     const held = inside(n, c.id), v = n.coins[c.id]
-    const said = [...onDesk(c, held), held && inIt(c, held), held && read(held.read, held.priced, held.kind), held && counted([held]), v?.last && day(Date.parse(v.last)), v?.lastOther && day(Date.parse(v.lastOther))]
+    const said = [...onDesk(c, held), held && inIt(c, held), held && read(held.read, held.priced, held.kind), held && counted([held]), v?.last && lastTrade(v), v?.lastOther && day(Date.parse(v.lastOther))]
     for (const text of said) if (text) assert.doesNotMatch(text, DAFT, c.id)
     return held
   })
@@ -81,9 +98,14 @@ test("rubbish in the numbers never gets as far as the page, and doesn't spoil th
     assert.deepEqual(say(tidy(useless)).filter(Boolean), [], JSON.stringify(useless).slice(0, 200))
   // The money's all right in these, and only the rest of it is wrong.
   for (const bad of ['x', 3, null, {}, '2099-01-01T00:00:00Z', '<b>hi</b>']) {
-    const n = tidy(each(v => ({ ...v, last: bad, lastOther: bad, others: bad === 3 ? 3 : 'x' })))
+    const n = tidy(each(v => ({ ...v, last: bad, byUs: true, lastOther: bad, others: bad === 3 ? 3 : 'x' })))
     assert.equal(say(n).filter(Boolean).length, 67)
-    for (const v of Object.values(n.coins)) assert.deepEqual([v.last, v.lastOther, v.others], [null, null, null])
+    for (const v of Object.values(n.coins)) { assert.deepEqual([v.last, v.lastOther, v.others], [null, null, null]); assert.ok(!('byUs' in v)) }
+  }
+  // Only a plain yes or no says whose a trade was.
+  for (const bad of ['true', 'x', 0, 1, null, [], {}]) {
+    const { byUs, ...rest } = good.coins.UNDO, { UNDO } = tidy({ ...good, coins: { UNDO: { ...rest, last: good.read, byUs: bad } } }).coins
+    assert.deepEqual(UNDO, { ...rest, last: good.read }); assert.equal(lastTrade(UNDO), day(at))
   }
   // One that's broken, and everybody else is as they were.
   const { PING, ...others } = tidy({ ...good, coins: { ...good.coins, PING: { sol: 'x' }, constructor: 5, SOMEBODY: null } }).coins, { PING: was, ...rest } = good.coins
@@ -137,11 +159,19 @@ test('everybody says who they are once', () => {
     assert.equal(subtitle(c).split(name).length, 2, subtitle(c))
     // Their file has their name over the line already. It says the rest of it, and there always is some.
     assert.ok(c.line.endsWith(joke(c)) && joke(c).length > 9, c.id)
+    // A sentence can have the name in it. But the name's never all that the first one says, there or on the board.
+    for (const said of [joke(c), joke(c, [c.name])]) for (const end of ['.', '?', '!', ' desk.']) assert.ok(!said.replace(/^(a|an|the) /, '').startsWith(name + end), `${c.name}: ${said}`)
   }
   assert.equal(subtitle(find('MODEL')), 'the model. a little house, not a listing.')
   assert.equal(joke(find('MODEL')), 'a little house, not a listing.')
   assert.equal(subtitle(find('CIRCLEBACK')), "let's circle back. we won't.")
   assert.equal(joke(find('CIRCLEBACK')), "let's circle back. we won't.")
+  assert.equal(subtitle(find('DRAFTING')), 'the drafting desk. final, final two, final this time.')
+  assert.equal(joke(find('DRAFTING')), 'final, final two, final this time.')
+  assert.equal(subtitle(find('OFFICENOUN')), 'office noun. the main one, on pump.fun. it got the corner office.')
+  // The board doesn't have what a Chinese name means on it, so there the line has to say it.
+  const goat = staff.find(c => c.say && joke(c) !== c.line)
+  assert.equal(joke(goat, [goat.name]), goat.line)
 })
 
 test('a caption never gives an amount without its sol and when it was read, or one we could not read', () => {
@@ -149,7 +179,7 @@ test('a caption never gives an amount without its sol and when it was read, or o
     const held = inside(full, c.id), [money, small, note] = onDesk(c, held && { ...held, read: Date.now() - 60000 })
     assert.equal(note, c.note ? `${c.note}.` : '', c.id)
     if (c.kind === 'old') { assert.deepEqual([money, small], ['nothing on the desk.', ''], c.id); continue }
-    assert.equal(money, `${held.much > 0 ? held.cents < 1 ? 'less than a cent' : cash(held.cents) : 'nothing'} on the desk.`, c.id)
+    assert.equal(money, `${held.much > 0 ? held.cents < 1 ? 'less than a cent' : cash(held.cents) : 'nothing'} ${c.kind === 'pool' ? 'in its own pool' : 'on the desk'}.`, c.id)
     if (held.much > 0) assert.match(small, new RegExp(`^[\\d.]+ ${c.kind !== 'desk' ? 'sol' : c.chain === 'BNB Chain' ? 'bnb' : 'eth'} at \\d+:\\d\\d\u00a0[ap]m\\.$`), c.id)
     assert.deepEqual(onDesk(c, null), ['', '', note], c.id)
   }
@@ -159,6 +189,7 @@ test('a caption never gives an amount without its sol and when it was read, or o
   assert.equal(sol(0.0001, old)[0], '1 cent on the desk.')
   assert.equal(sol(0.00001, old)[0], 'less than a cent on the desk.')
   assert.deepEqual(sol(0, old).slice(0, 2), ['nothing on the desk.', ''])
+  assert.equal(onDesk(find('OFFICENOUN'), { much: 107.373120065, kind: 'sol', cents: 639944, read: was })[0], '$6,399.44 in its own pool.')
 })
 
 test('a time says whose it is, to anybody whose own clock says something else', () => {
@@ -198,6 +229,14 @@ test('nobody says that a pool is all the money there is, because other people ca
   const print = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
   assert.match(print, /that's all there is, apart from any pool somebody else has made\./)
 })
+
+test('the last trade says whose it was when we know, and only the day when we do not', () => everywhere(() => {
+  const last = '2026-12-28T07:30:00Z'
+  assert.equal(lastTrade({ last, byUs: true }), `${day(Date.parse(last))}. that was us.`)
+  assert.equal(lastTrade({ last, byUs: false }), `${day(Date.parse(last))}. that was somebody else.`)
+  assert.equal(lastTrade({ last }), day(Date.parse(last)))
+  assert.match(day(Date.parse(last)), /^december 27\b/) // it was still the day before in El Segundo
+}))
 
 test('the line about the owl takes you where he is, or where he is about to be', () => {
   const asFloor = r => ({ floor: r.floor, cells: r.spots }), up = tower(floors).rows.map(asFloor).reverse(), down = basement(floors).rows.map(asFloor).reverse()

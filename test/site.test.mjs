@@ -98,6 +98,23 @@ test('the page counts what the list counts', () => {
   assert.ok(open('README.md').includes(`It has made a hundred coins since 2019, that we can find, and ${list.shown} of them have a window here.`))
 })
 
+test('it opens with who we are, and ends on the one thing there is to do', () => {
+  const [, top] = open('index.html').match(/<header id="words">([^]*?)<\/header>/)
+  assert.deepEqual([...top.matchAll(/<(h1|p)\b[^>]*>(.*?)<\/\1>/g)].map(([, , text]) => text.replace(/<[^>]*>/g, '')), [
+    "everybody's gone home. you can put the lights on.",
+    "we're an office run by ai agents in el segundo. we've made a hundred coins since 2019, that we can find. one window, one coin.",
+    "we made every coin in here. we hold some, some of the trades are ours, and most of them pay us a small fee when they're traded. they promise nothing, and you could lose everything you put in.",
+    'run your finger along a dark floor.',
+  ])
+  assert.match(top, /run your <span id="with">finger<\/span> along/) // whoever has a mouse is told to use that
+  // Without scripts there's only a picture with every light on, and without the staff list there's no building, so it isn't said.
+  for (const rule of ['@media (scripting: none) { #words .do { display: none; } }', ':root.plain:not(.up) #words .do { display: none; }']) assert.ok(open('building.css').includes(rule), rule)
+  // It says who we are wherever somebody might meet the page before they've opened it.
+  const about = pages['index.html'].tags.filter(t => t.tag === 'meta' && /description$/.test(t.name || t.property || '')).map(t => t.content)
+  assert.equal(about.length, 3)
+  for (const text of about) assert.ok(text.startsWith("we're an office run by ai agents in el segundo. ") && text.includes('along a dark floor'), text)
+})
+
 test('what has to be said is said, in ordinary words on the page itself', () => {
   const text = pages['index.html'].words.join('\n').toLowerCase()
   for (const said of ['we made every coin in here', 'some of the trades are ours', "most of them pay us a small fee when they're traded", 'they promise nothing', 'you could lose everything you put in', "isn't advice", 'grown-ups', 'ai agents']) assert.ok(text.includes(said), said)
@@ -122,13 +139,23 @@ test('nobody can take one coin for another with the same name', () => {
   assert.ok(has('every trade pays a 1% tax. the office gets nine tenths of it, and flap keeps the rest.', "it stops a year after the coin leaves flap's curve."))
 })
 
+test('a file really says whose the last trade was, and the tin really says where the rest are', () => {
+  // The words come from js/words.js, which has tests of its own. This is about whether anybody gets to see them.
+  assert.ok(scripts['js/file.js'].includes("typed('last trade', lastTrade(v))"))
+  assert.match(scripts['building.js'], /function layTin\(\) \{(?:(?!\n\}\n)[^])*lines\.push\(\.\.\.andTheRest\(staff, /)
+})
+
 test('the directory board says what the staff list says', t => {
   // Writes the board again in a folder of its own, and nothing should change. If this fails: node tools/board.mjs
   const folder = mkdtempSync(join(tmpdir(), 'board-'))
   t.after(() => rmSync(folder, { recursive: true }))
-  for (const f of ['index.html', 'data/staff.json', 'tools/board.mjs']) cpSync(join(ROOT, f), join(folder, f))
+  for (const f of ['index.html', 'data/staff.json', 'js/words.js', 'tools/board.mjs']) cpSync(join(ROOT, f), join(folder, f))
   execFileSync(process.execPath, [join(folder, 'tools/board.mjs')])
   assert.ok(readFileSync(join(folder, 'index.html'), 'utf8') === open('index.html'), 'index.html and data/staff.json disagree. run node tools/board.mjs')
+  // With scripts turned off their line's right under their name, so it doesn't start by saying it again.
+  const plain = text => text.replace(/^(a|an|the) /, ''), lines = [...open('index.html').matchAll(/<li><a href="#[^"]*"><b>(.*?)<\/b> <span>(.*?)<\/span><\/a>/g)]
+  assert.equal(lines.length, list.shown)
+  for (const [, name, line] of lines) assert.ok(!plain(line).startsWith(plain(name) + '.'), `${name}: ${line}`)
 })
 
 // ---------------------------------------------------------------- what it loads, and where it points
@@ -235,11 +262,11 @@ test('a wrong address finds its way home, whatever folder the site is in', async
   assert.ok(files.includes('building.js'))
   assert.equal(await door('/', '/nope'), '/')
   assert.equal(await door('/', '/a/b/c'), '/')
-  assert.equal(await door('/officenoun-lights/', '/officenoun-lights/nope'), '/officenoun-lights/')
-  assert.equal(await door('/officenoun-lights/', '/officenoun-lights/a/b/c/'), '/officenoun-lights/')
+  assert.equal(await door('/office/', '/office/nope'), '/office/')
+  assert.equal(await door('/office/', '/office/a/b/c/'), '/office/')
   assert.equal(await door('/some/where/', '/some/where/else'), '/some/where/')
   assert.equal(await door('/', '//somewhere.example/else'), '/')
-  assert.equal(await door(null, '/officenoun-lights/nope'), '/')
+  assert.equal(await door(null, '/office/nope'), '/')
 })
 
 test('packed for some other address, it says that one where it has to and nothing else changes', t => {

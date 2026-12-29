@@ -38,6 +38,8 @@ export function tidy(said) {
     if (!(number(v.others) && v.others <= 1)) c.others = null
     // Nobody can have traded it after we looked.
     for (const trade of ['last', 'lastOther']) if (trade in v && !(time(v[trade]) <= read + HOUR)) c[trade] = null
+    // Whose the last one was is yes or no, and there has to have been one.
+    if (!c.last || typeof c.byUs !== 'boolean') delete c.byUs
   }
   return now
 }

@@ -2,7 +2,7 @@
 import { sheet as blank, stamp } from './paint.js'
 import { layDown } from './faces.js'
 import { inside } from './money.js'
-import { amount, born, cash, day, floorName, inIt, joke, many, promise, read, sending, share, spoken, wentOut } from './words.js'
+import { amount, born, cash, floorName, inIt, joke, lastTrade, many, promise, read, sending, share, spoken, wentOut } from './words.js'
 
 // The one coin that's left pump.fun's curve, and when.
 const LEFT = { OFFICENOUN: '2026-12-21T04:51:24Z' }
@@ -87,7 +87,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
         whose(p) && typed('belongs to', whose(p)),
         p.kind === 'old' && typed('made so far', many(p.made)),
         p.kind === 'old' && p.out != null && typed('left the office', wentOut(p)),
-        v?.last && typed('last trade', day(Date.parse(v.last))),
+        v?.last && typed('last trade', lastTrade(v)),
         p.note && typed('note', el('span', { class: 'red' }, p.note + '.')),
         TAX[p.id] && typed('tax', TAX[p.id]),
         p.kind === 'desk' && typed('same name', DESKS),

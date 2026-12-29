@@ -16,7 +16,7 @@ import { SCORE, ready } from './js/sound.js'
 import { makeEars } from './js/ears.js'
 import { makeFile } from './js/file.js'
 import { makeTin } from './js/tin.js'
-import { cash, counted, floorName, inWords, onDesk, spoken, stillDark, subtitle, wall } from './js/words.js'
+import { andTheRest, cash, counted, floorName, inWords, onDesk, spoken, stillDark, subtitle, wall } from './js/words.js'
 
 const DAY = 86400000, HALF_HOUR = 1800000
 const $ = id => document.getElementById(id), root = document.documentElement, later = setTimeout
@@ -561,7 +561,8 @@ async function count() {
   }
   layTin(); file.again(); caption.again(); wake()
 }
-// Everything that has any money in it, put together, in cash. OFFICENOUN isn't in here. It has a line of its own.
+// Everything that has any money in it, put together, in cash. OFFICENOUN isn't in here. It has a line of its own, and so
+// do the ones without any.
 function layTin() {
   const held = who => who.map(s => inside(money, s.id)).filter(Boolean), sorts = (...kinds) => staff.staff.filter(s => kinds.includes(s.kind))
   const desks = sorts('curve', 'desk'), got = held(desks), whole = got.length === desks.length, cents = together(got), lines = []
@@ -569,8 +570,7 @@ function layTin() {
   if (got.length) {
     const all = make('span', { className: 'whole', textContent: `${whole ? 'all' : 'the'} ${inWords(got.length)}` })
     lines.push([`${cash(cents)}. that's everything in `, all, whole ? ', put together.' : ' we could read, put together.'])
-    for (const s of sorts('pool')) for (const { cents } of held([s])) lines.push(`${s.name}'s pool has ${cash(cents)} in it. that isn't in the tin. it's on the desk in the corner office.`)
-    lines.push(counted(held(staff.staff)))
+    lines.push(...andTheRest(staff, id => inside(money, id)), counted(held(staff.staff)))
     // It takes a finger, so there's no use saying it to anybody who's having this read to them.
     lines.push([make('span', { textContent: 'you can push it about.' }, { 'aria-hidden': true })])
   } else lines.push("we couldn't count it just now. we'll look again in a bit.")

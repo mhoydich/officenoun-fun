@@ -21,6 +21,11 @@
 // It's the office's trade if the office's wallet signed it, or if the coins that moved were the
 // office's. Otherwise it's somebody else's. When in doubt it's ours, because a light that's on has to
 // mean that somebody else was really there.
+//
+// That won't do for saying "that was us" out loud. So `byUs` is only there when it's certain. It's true
+// if the office's wallet signed it, or if all the coins that were sold were the office's. It's false if
+// the office didn't sign it and none of its coins moved. Somebody could buy a few and have them sent to
+// the office, and then it's neither.
 
 // What one transaction did to a coin. `before` and `after` are what was in the curve, or null when the
 // transaction never touched it.
@@ -49,9 +54,13 @@ export function whatMoved(tx, place, office) {
   const buy = changed && toPeople > 0 && toCurve > 0, sale = changed && toPeople < 0 && toCurve < 0
   if (!buy && !sale) return moved
 
-  const signed = tx.transaction.message.accountKeys.some(k => k.signer && k.pubkey === office)
-  const oursMoved = wallets.some(w => w.owner === office && (buy ? w.after > w.before : w.after < w.before))
-  moved.trade = { at: tx.blockTime, kind: buy ? 'buy' : 'sale', ours: signed || oursMoved, coins: Math.abs(toPeople) / 1e6, sol: Math.abs(toCurve) / 1e9 }
+  const signed = tx.transaction.message.accountKeys.some(k => k.signer && k.pubkey === office), our = w => w.owner === office
+  const went = wallets.filter(w => buy ? w.after > w.before : w.after < w.before), touched = wallets.some(w => our(w) && w.after !== w.before)
+  const certain = signed || sale && went.every(our)
+  moved.trade = {
+    at: tx.blockTime, kind: buy ? 'buy' : 'sale', ours: signed || went.some(our), byUs: certain || (touched ? undefined : false),
+    coins: Math.abs(toPeople) / 1e6, sol: Math.abs(toCurve) / 1e9,
+  }
   return moved
 }
 
@@ -81,23 +90,23 @@ async function nextChange(list, from, end, look) {
   }
 }
 
-// Goes back through a coin's transactions until it has the last trade by anybody, and the last one by
-// somebody else if there was one in the last day.
+// Goes back through a coin's transactions until it has the last trade by anybody, with whose it was if
+// that's certain, and the last one by somebody else if there was one in the last day.
 //   list    transactions that went through, newest first: { signature, blockTime }
 //   look    opens one and says what moved
 //   dayAgo  the time a day ago, in seconds
 export async function lastTrades(list, look, dayAgo) {
   const today = list.filter(t => t.blockTime >= dayAgo).length
-  let last = null, lastOther = null
+  let last = null, lastOther = null, byUs
   for (let i = 0, end = list.length; i < end;) {
     const { trade } = await look(list[i])
     if (trade) {
-      last ??= trade.at
+      if (last === null) ({ at: last, byUs } = trade)
       if (!trade.ours) { if (trade.at >= dayAgo) lastOther = trade.at; break }
       end = today // from here on only somebody else's matters, and only if it was in the last day
       if (i >= end) break
     }
     i = await nextChange(list, i, end, look)
   }
-  return { last, lastOther }
+  return { last, lastOther, byUs }
 }
