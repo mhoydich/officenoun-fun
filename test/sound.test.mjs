@@ -21,11 +21,11 @@ test('the left hand walks down from the roof, then goes four, five, home', () =>
   assert.deepEqual(left.slice(-3).map(m => m % 12), [7, 9, 2])   // g, a and d
 })
 
-test('the calculator beeps the two notes that are in the chord on all of his floors', () => {
+test('the calculator says one thing twice, and it is in the chord on all of his floors', () => {
   const his = lived.filter(f => f.who.some(id => staff.find(c => c.id === id).sprite === 0)).map(f => f.floor)
   assert.deepEqual(his, ['15', '10', '9', '6', '3'])
-  const shared = [...Array(12).keys()].filter(note => his.every(f => CHORDS[f].some(m => m % 12 === note)))
-  assert.deepEqual(sorted(BEEPS.map(m => m % 12)), shared)
+  assert.equal(new Set(BEEPS).size, 1)
+  for (const f of his) assert.ok(CHORDS[f].some(m => m % 12 === BEEPS[0] % 12), f)
 })
 
 // A sound card that only writes things down.
