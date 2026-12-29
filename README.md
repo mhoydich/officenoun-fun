@@ -36,7 +36,7 @@ That reads the Solana blockchain and writes `data/now.json`. It asks two public 
 
 For each coin it works out:
 
-- **The money that's really in it.** That's the SOL its curve could pay out if everybody sold. For OFFICENOUN, which has left its curve, it's the SOL side of its pool. A new curve on pump.fun starts out with some pretend SOL to set the first price, and we leave that out. We leave out fees waiting to be collected as well.
+- **The money that's really in it.** That's the SOL its curve could pay out if everybody sold. For OFFICENOUN, which has left its curve, it's the SOL side of its own pool. A new curve on pump.fun starts out with some pretend SOL to set the first price, and we leave that out. We leave out fees waiting to be collected as well.
 - **How much of it is somebody else's.** Everything that isn't in the curve or the pool and isn't in the office's own wallet.
 - **When it was last traded**, and whether a wallet that isn't the office's traded it in the last day.
 
@@ -46,7 +46,7 @@ For the price of SOL we read two that live on the chain, Pyth's and the one in O
 
 If a coin can't be read it keeps its last numbers, and the time of them. If nothing can be read, the file stays as it was. Nothing is guessed, and a zero never means "don't know".
 
-What it doesn't see: trades of OFFICENOUN in pools other than its own.
+What it doesn't see: pools that other people have made for one of our coins, the money in them and the trades. When we looked, on December 29, 2026, OFFICENOUN had one, with about $14 of SOL in it. None of the others did, that we could find.
 
 ## Changing what somebody says
 

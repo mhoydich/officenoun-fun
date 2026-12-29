@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { centsOf, change, together } from '../js/money.js'
-import { counted, promise, read, readAt, sending, wentOut } from '../js/words.js'
+import { counted, inIt, promise, read, readAt, sending, wentOut } from '../js/words.js'
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const { staff } = json('../data/staff.json'), now = json('../data/now.json')
@@ -48,4 +48,13 @@ test('the tin owns up when some of it was counted long before the rest', () => {
   assert.equal(counted([at, at - 9000], at), `counted at ${readAt(at)}.`)
   assert.equal(counted([at, before], at), `counted at ${readAt(at)}. some of it hasn't been counted since ${readAt(before)}.`)
   assert.equal(counted([at, at], before), `counted at ${readAt(at)}. the price of sol is from ${readAt(before)}.`)
+})
+
+test('nobody says that a pool is all the money there is, because other people can make one too', () => {
+  assert.equal(inIt(104.2, 622277, true), "$6,222.77. that's the sol in its own pool. we don't count the ones other people have made.")
+  assert.equal(inIt(0.0118, 71, false), "71 cents. that's all the money really in it.")
+  assert.equal(inIt(0.0001, 0, false), "less than a cent. that's all the money really in it.")
+  assert.equal(inIt(0, 0, false), "nothing. there's no money in it.")
+  const print = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  assert.match(print, /that's all there is, apart from any pool somebody else has made\./)
 })

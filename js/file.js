@@ -2,7 +2,7 @@
 import { sheet as blank, stamp } from './paint.js'
 import { layDown } from './faces.js'
 import { centsOf } from './money.js'
-import { born, cash, day, floorName, many, promise, read, sending, share, sol, spoken, wentOut } from './words.js'
+import { born, cash, day, floorName, inIt, many, promise, read, sending, share, sol, spoken, wentOut } from './words.js'
 
 // The one coin that's left pump.fun's curve, and when.
 const LEFT = { OFFICENOUN: '2026-12-21T04:51:24Z' }
@@ -35,12 +35,10 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     const now = money(), v = now?.coins?.[p.id]
     if (p.kind === 'old') return [el('p', {}, 'none. it never had a market of its own.')]
     if (!v || !(now.solUsd > 0)) return [el('p', {}, "we couldn't read it. we'll look again in a bit.")]
-    const cents = centsOf(v.sol, now.solUsd), pool = p.kind === 'pool'
-    const says = v.sol <= 0 ? "nothing. there's no money in it." : cents < 1 ? "less than a cent. that's all the money really in it."
-      : `${cash(cents)}. ${pool ? "that's the sol in its pool, and it's all the money really in it." : "that's all the money really in it."}`
+    const cents = centsOf(v.sol, now.solUsd)
     const canvas = el('canvas', { role: 'img', 'aria-label': cents ? `${cash(cents)}, laid out in notes and coins` : 'nothing' })
     canvas.dataset.cents = cents
-    return [el('p', {}, says), cents > 0 && canvas, el('p', { class: 'read' }, `${v.sol > 0 ? sol(v.sol) + ', ' : ''}${read(Date.parse(v.read || now.read), Date.parse(now.solUsdRead))}`)]
+    return [el('p', {}, inIt(v.sol, cents, p.kind === 'pool')), cents > 0 && canvas, el('p', { class: 'read' }, `${v.sol > 0 ? sol(v.sol) + ', ' : ''}${read(Date.parse(v.read || now.read), Date.parse(now.solUsdRead))}`)]
   }
   function whose(p) {
     if (p.kind === 'old') return null

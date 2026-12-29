@@ -35,6 +35,11 @@ export function subtitle(who) {
 // What goes along when somebody sends a window to somebody. It says all that the caption says.
 export const sending = (who, url) => ({ title: `${spoken(who)}, office noun`, text: subtitle(who), url })
 
+// What's in it. Anybody can make a pool for any coin, and somebody's made OFFICENOUN a second one, so its own
+// pool isn't quite all the money there is.
+export const inIt = (sol, cents, pool) => sol <= 0 ? "nothing. there's no money in it." : cents < 1 ? "less than a cent. that's all the money really in it."
+  : `${cash(cents)}. ${pool ? "that's the sol in its own pool. we don't count the ones other people have made." : "that's all the money really in it."}`
+
 // How many of an old one have left the office. One of them left whole, on the day it was made.
 const allGone = who => who.out >= who.made
 export const wentOut = who => !who.out ? 'none of them.' : `${allGone(who) ? 'all ' : ''}${many(who.out)} of them.`
