@@ -1,4 +1,4 @@
-# Puts the site up: after every push to main, every half hour with new numbers, and by hand.
+# Puts the site up: after every push to main, every half hour with new numbers (clock.yml sees to that), and by hand.
 #
 # Before the first time, the repository's settings have to say that Pages is built by GitHub Actions.
 name: lights
@@ -6,15 +6,12 @@ name: lights
 on:
   push:
     branches: [main]
-  schedule:
-    # Every half hour, but not on the hour or the half hour itself. That's when GitHub is busiest, and
-    # when it's too busy it leaves some out.
-    #
-    # GitHub switches this off when nothing has happened in the repository for 60 days. Then the numbers
-    # get old and say so, lights go off by themselves after a day, and the next push starts it again
-    # (see wake.yml).
-    - cron: "13,43 * * * *"
   workflow_dispatch:
+    inputs:
+      timer:
+        description: It's only for the numbers, so if there aren't any new ones, leave it.
+        type: boolean
+        default: false
 
 # Nobody's allowed anything unless their job says so below.
 permissions: {}
@@ -34,8 +31,8 @@ jobs:
       contents: read
       pages: read
     outputs:
-      # A push always goes up. The timer only bothers if there's something new to say.
-      go: ${{ github.event_name != 'schedule' || steps.read.outcome == 'success' }}
+      # A push always goes up. The clock only bothers if there's something new to say.
+      go: ${{ !inputs.timer || steps.read.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v7
         with:
