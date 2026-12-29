@@ -34,21 +34,23 @@ The tools need Node 24. The two that draw need Python 3 with Pillow and numpy.
 
     node tools/read.mjs
 
-That reads the Solana blockchain and writes `data/now.json`. It asks two public readers: PublicNode's, and Solana's own when the first can't answer. There's no key, no account and no wallet involved, and it can't buy, sell or sign anything. It takes about ten seconds, and stops by itself after 45.
+That reads five blockchains and writes `data/now.json`. Nearly everybody's on Solana, where it asks two public readers: PublicNode's, and Solana's own when the first can't answer. The four desks on Robinhood Chain, Base, BNB Chain and Ethereum are read the same way, through PublicNode's readers and three of the chains' own. There's no key, no account and no wallet involved, and it can't buy, sell or sign anything. It takes about ten seconds, and stops by itself after 45. All the chains are read at once, so when one of them's down only its own coins wait.
 
 For each coin it works out:
 
-- **The money that's really in it.** That's the SOL its curve could pay out if everybody sold. For OFFICENOUN, which has left its curve, it's the SOL side of its own pool. A new curve on pump.fun starts out with some pretend SOL to set the first price, and we leave that out. We leave out fees waiting to be collected as well.
-- **How much of it is somebody else's.** Everything that isn't in the curve or the pool and isn't in the office's own wallet.
+- **The money that's really in it.** That's the SOL its curve could pay out if everybody sold. For OFFICENOUN, which has left its curve, it's the SOL side of its own pool. A new curve on pump.fun starts out with some pretend SOL to set the first price, and we leave that out. We leave out fees waiting to be collected as well. For the four desks it's the same thing in ETH or BNB: what's in the one pot in their pool on Uniswap, or in their curve on Flap. If anything but that pot is at work in one of those pools, we can't tell what's there, and the desk keeps its last number.
+- **How much of it is somebody else's.** Everything that isn't in the curve or the pool and isn't in the office's own wallets.
 - **When it was last traded**, and whether a wallet that isn't the office's traded it in the last day.
 
-A trade is one transaction that went through, in which coins went from the curve to people's wallets and money went into the curve, or the other way round. We go by what moved and not by what a program calls itself. So these don't count: attempts that failed, robots touching a pool, giving coins away, burning them, collecting fees, putting money into a pool, and making a coin that nobody bought. A trade is ours if the office's wallet signed it, or if the coins were the office's. When there's any doubt it's ours, because a light that's on has to mean somebody else was really there. The whole rule is at the top of `tools/trades.mjs`.
+A trade is one transaction that went through, in which coins went from the curve to people's wallets and money went into the curve, or the other way round. We go by what moved and not by what a program calls itself. So these don't count: attempts that failed, robots touching a pool, giving coins away, burning them, collecting fees, putting money into a pool, and making a coin that nobody bought. A trade is ours if the office's wallet signed it, or if the coins were the office's. When there's any doubt it's ours, because a light that's on has to mean somebody else was really there. The whole rule is at the top of `tools/trades.mjs`, and the desks on other chains go by the same one.
 
-For the price of SOL we read two that live on the chain, Pyth's and the one in Orca's biggest pool of SOL and USDC. If they're more than 3% apart we don't believe either, and keep the last one. The page says so when a price is more than an hour older than the money.
+For the price of SOL we read two that live on the chain, Pyth's and the one in Orca's biggest pool of SOL and USDC. For ETH it's Chainlink's and the one in Uniswap's busiest pool of USDC and ETH, and for BNB it's Chainlink's and the one in PancakeSwap's busiest pool of USDT and BNB. If two of them are more than 3% apart we don't believe either, and keep the last one. The page says so when a price is more than an hour older than the money.
 
 If a coin can't be read it keeps its last numbers, and the time of them. If nothing can be read, the file stays as it was. Nothing is guessed, and a zero never means "don't know".
 
-What it doesn't see: pools that other people have made for one of our coins, the money in them and the trades. When we looked, on December 29, 2026, OFFICENOUN had one, with about $14 of SOL in it. None of the others did, that we could find.
+The four desks each have a `mark` as well. It changes whenever anybody trades, which the money doesn't always: people come, buy some, sell it all again, and leave things just as they were. When it has changed, the reader looks up who it was. The one for BNB Chain only remembers about an hour. If nobody has looked for longer than that, and somebody came by while nobody was looking, there's no telling when. Then that desk leaves out `last` until the next trade, and its file on the page says nothing about it.
+
+What it doesn't see: pools that other people have made for one of our coins, the money in them and the trades. When we looked, on December 29, 2026, OFFICENOUN had one, with about $14 of SOL in it. None of the others did, that we could find. And in the three pools on Uniswap it doesn't see money that somebody has put in for a price the coin hasn't come to yet.
 
 ## Changing what somebody says
 

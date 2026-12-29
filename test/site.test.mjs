@@ -8,6 +8,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, sta
 import { tmpdir } from 'node:os'
 import { dirname, extname, join, normalize } from 'node:path'
 import { OFFICE } from '../tools/read.mjs'
+import { WALLETS } from '../tools/desks.mjs'
 import { ROOT, published } from '../tools/pack.mjs'
 import { inPage, inScript, inStyle } from './words.mjs'
 
@@ -114,7 +115,7 @@ test('nobody can take one coin for another with the same name', () => {
   assert.equal(floors.length, 4)
   assert.ok(has('other coins use the same name.', `four of them are ours too, ${where}.`, 'this one is the one at this address, all of it.'))
   assert.ok(has(`four of our coins have this name, ${where}`, 'nothing joins them up', "can't move to another chain", 'none of them is OFFICENOUN.'))
-  assert.ok(has('every trade pays a 1% tax for its first year, and the office gets it.'))
+  assert.ok(has('every trade pays a 1% tax for its first year. the office gets nine tenths of that, and flap keeps the rest.'))
 })
 
 test('the directory board says what the staff list says', t => {
@@ -195,12 +196,13 @@ test('no wallets, no mail and no names with an @ on the site', () => {
   const ours = new Set(staff.map(c => c.address))
   for (const f of ofKind('.html', '.css', '.js', '.json', '.txt')) {
     const text = open(f).replace(/base64,[\w+/=]+|sha256-[\w+/=]+/g, '')
-    for (const [found] of text.matchAll(/\b(0x[0-9a-fA-F]{40}|(tz[1-4]|KT1)[1-9A-HJ-NP-Za-km-z]{33}|[1-9A-HJ-NP-Za-km-z]{32,44})\b/g)) assert.ok(ours.has(found), `${f} has ${found} in it`)
+    // Something that long with only figures in it is a number. The desks on other chains have some very long ones.
+    for (const [found] of text.matchAll(/\b(?!\d+\b)(0x[0-9a-fA-F]{40}|(tz[1-4]|KT1)[1-9A-HJ-NP-Za-km-z]{33}|[1-9A-HJ-NP-Za-km-z]{32,44})\b/g)) assert.ok(ours.has(found), `${f} has ${found} in it`)
     assert.doesNotMatch(text, /[\w.+-]+@[\w-]+\.\w/, f)
   }
   assert.deepEqual(words.filter(([, w]) => /(^|\s)@\w/.test(w)), [])
-  // The office's wallet is in the one tool that needs it to tell our trades from other people's.
-  for (const f of files) assert.ok(!readFileSync(join(ROOT, f)).includes(OFFICE), f)
+  // The office's wallets are in the tools that need them to tell our trades from other people's, and nowhere else.
+  for (const f of files) for (const wallet of [OFFICE, ...WALLETS]) assert.ok(!readFileSync(join(ROOT, f), 'latin1').toLowerCase().includes(wallet.toLowerCase()), f)
 })
 
 // ---------------------------------------------------------------- weight

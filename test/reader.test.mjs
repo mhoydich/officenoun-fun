@@ -11,6 +11,7 @@ import { CLOCK, ORCA_SOL } from '../tools/chain.mjs'
 import { OFFICE, main, newerOf, takeReading, written } from '../tools/read.mjs'
 import { problemsWith } from '../tools/sane.mjs'
 import { Chain, DAY, HOUR, dice, iso, put, staff } from './pretend.mjs'
+import { Away, desks } from './pretend-desks.mjs'
 
 const IDS = staff.staff.map(c => c.id), BUSY = 'OFFICENOUN'
 const down = { fail: () => 503 }
@@ -287,7 +288,8 @@ async function room(t) {
   chain.at(chain.now + 1800).move('REPLYALL', { coins: 700, sol: 0.0001 })
   return {
     chain, first, file, up: () => readFileSync(file, 'utf8'), old: join(folder, 'published.json'),
-    run: (args, readers = two(chain)) => main(args, { root, readers, clock: chain.now * 1000, say: () => {} }),
+    hire: more => writeFileSync(join(folder, 'data/staff.json'), JSON.stringify({ staff: [...staff.staff, ...more] })),
+    run: (args, readers = two(chain), more = {}) => main(args, { root, readers, clock: chain.now * 1000, say: () => {}, ...more }),
   }
 }
 
@@ -325,4 +327,29 @@ test('the file: somebody who has left the building is dropped, and somebody new 
   const { chain, first, file, run, up } = await room(t), { UNDO, ...rest } = first.coins
   writeFileSync(file, written({ ...first, coins: { ...rest, GONE: UNDO } }))
   assert.equal(await run([]), 0); assert.deepEqual(JSON.parse(up()).coins, truth(chain))
+})
+
+test('the file: numbers from before there were any desks on other chains are as good as any', async t => {
+  const { chain, first, file, old, run, up, hire } = await room(t), there = desks.staff.map(c => new Away(c).at(chain.now)), before = written(first)
+  for (const a of there) a.buy(10n ** 15n)
+  const away = (more = {}) => ({ away: Object.fromEntries(there.map(a => [a.c.chain, [a.server(more)]])) }), IDEAL = Object.fromEntries(there.map(a => [a.c.id, a.truth()]))
+  assert.doesNotMatch(before, /eth|bnb|OFFICEDESK/)
+  hire(desks.staff)
+  // Nothing can be read, so it stays just as it was, down to the last letter.
+  writeFileSync(file, before)
+  assert.equal(await run([], two(chain, down, down), away(down)), 1); assert.equal(up(), before)
+  // Only the desks can. They go in next to everybody's old numbers.
+  assert.equal(await run([], two(chain, down, down), away()), 0)
+  const some = JSON.parse(up())
+  assert.deepEqual(some.coins, { ...first.coins, ...IDEAL }); assert.deepEqual([some.solUsd, some.solUsdRead], [first.solUsd, first.solUsdRead])
+  assert.ok(some.ethUsd > 0 && some.bnbUsd > 0)
+  // Only Solana can. The desks aren't in it at all, and nothing says nought.
+  writeFileSync(file, before)
+  assert.equal(await run([], two(chain), away(down)), 0)
+  assert.deepEqual(JSON.parse(up()).coins, truth(chain)); assert.doesNotMatch(up(), /eth|bnb|OFFICEDESK/)
+  // Everything can, and what's published is the older one.
+  writeFileSync(file, JSON.stringify(some)); writeFileSync(old, before)
+  assert.equal(await run(['--old', old], two(chain), away()), 0)
+  assert.deepEqual(JSON.parse(up()).coins, { ...truth(chain), ...IDEAL })
+  assert.equal(up(), written(JSON.parse(up())))
 })

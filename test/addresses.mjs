@@ -3,30 +3,31 @@
 import { createHash } from 'node:crypto'
 import { toBytes } from '../tools/chain.mjs'
 
-// Ethereum's hash. It's nearly the SHA-3 that Node knows, but not quite. This one only takes short
-// texts, up to 135 letters, which is plenty for an address.
+// Ethereum's hash. It's nearly the SHA-3 that Node knows, but not quite.
 export function keccak(text) {
   const M = (1n << 64n) - 1n, turn = (x, n) => n ? (x << BigInt(n) | x >> BigInt(64 - n)) & M : x
-  const block = Buffer.alloc(136), s = Array(25).fill(0n), length = block.write(text)
-  block[length] ^= 0x01; block[135] ^= 0x80
-  for (let i = 0; i < 17; i++) s[i] = block.readBigUInt64LE(i * 8)
-  for (let round = 0, r = 1; round < 24; round++) {
-    const c = [0, 1, 2, 3, 4].map(x => s[x] ^ s[x + 5] ^ s[x + 10] ^ s[x + 15] ^ s[x + 20])
-    for (let i = 0; i < 25; i++) s[i] ^= c[(i + 4) % 5] ^ turn(c[(i + 1) % 5], 1)
-    let x = 1, y = 0, last = s[1]
-    for (let t = 0; t < 24; t++) { // turn every lane but the first, and move them round
-      const next = (2 * x + 3 * y) % 5
-      x = y; y = next
-      const was = s[x + 5 * y]
-      s[x + 5 * y] = turn(last, (t + 1) * (t + 2) / 2 % 64); last = was
-    }
-    for (let row = 0; row < 25; row += 5) {
-      const a = s.slice(row, row + 5)
-      for (let i = 0; i < 5; i++) s[row + i] = a[i] ^ ~a[(i + 1) % 5] & M & a[(i + 2) % 5]
-    }
-    for (let j = 0; j < 7; j++) { // every round has a number of its own, out of a small register
-      if (r & 1) s[0] ^= 1n << BigInt((1 << j) - 1)
-      r = r << 1 ^ (r >> 7) * 0x171
+  const given = Buffer.from(text), all = Buffer.alloc(given.length - given.length % 136 + 136), s = Array(25).fill(0n)
+  given.copy(all); all[given.length] ^= 0x01; all[all.length - 1] ^= 0x80
+  for (let at = 0; at < all.length; at += 136) {
+    for (let i = 0; i < 17; i++) s[i] ^= all.readBigUInt64LE(at + i * 8)
+    for (let round = 0, r = 1; round < 24; round++) {
+      const c = [0, 1, 2, 3, 4].map(x => s[x] ^ s[x + 5] ^ s[x + 10] ^ s[x + 15] ^ s[x + 20])
+      for (let i = 0; i < 25; i++) s[i] ^= c[(i + 4) % 5] ^ turn(c[(i + 1) % 5], 1)
+      let x = 1, y = 0, last = s[1]
+      for (let t = 0; t < 24; t++) { // turn every lane but the first, and move them round
+        const next = (2 * x + 3 * y) % 5
+        x = y; y = next
+        const was = s[x + 5 * y]
+        s[x + 5 * y] = turn(last, (t + 1) * (t + 2) / 2 % 64); last = was
+      }
+      for (let row = 0; row < 25; row += 5) {
+        const a = s.slice(row, row + 5)
+        for (let i = 0; i < 5; i++) s[row + i] = a[i] ^ ~a[(i + 1) % 5] & M & a[(i + 2) % 5]
+      }
+      for (let j = 0; j < 7; j++) { // every round has a number of its own, out of a small register
+        if (r & 1) s[0] ^= 1n << BigInt((1 << j) - 1)
+        r = r << 1 ^ (r >> 7) * 0x171
+      }
     }
   }
   const out = Buffer.alloc(32)

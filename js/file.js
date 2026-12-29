@@ -9,7 +9,7 @@ const LEFT = { OFFICENOUN: '2026-12-21T04:51:24Z' }
 const SAME = { OFFICENOUN: 'other coins use the same name. four of them are ours too, on floors 10, 9, 6 and 3. this one is the one at this address, all of it.' }
 // Those four, and what one of them charges.
 const DESKS = "four of our coins have this name, on floors 10, 9, 6 and 3, and each has a chain of its own. nothing joins them up, so this one can't move to another chain. none of them is OFFICENOUN."
-const TAX = { 'OFFICEDESK-BNB': 'every trade pays a 1% tax for its first year, and the office gets it.' }
+const TAX = { 'OFFICEDESK-BNB': 'every trade pays a 1% tax for its first year. the office gets nine tenths of that, and flap keeps the rest.' }
 
 function el(tag, more = {}, ...inside) {
   const e = document.createElement(tag)

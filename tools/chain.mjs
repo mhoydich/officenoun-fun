@@ -172,8 +172,13 @@ export function whatsInIt(place, got) {
 
 export const clockIn = got => Number(open(got[CLOCK], 'Sysvar1111111111111111111111111111111111111', 'mint').readBigInt64LE(32))
 
-// Dollars to a SOL, from two places. If they're more than 3% apart one of them is wrong, we can't tell
-// which, and it's better to keep the old price and say how old it is.
+// What two places say one of something costs, in dollars. If they're more than 3% apart one of them is wrong,
+// we can't tell which, and it's better to keep the old price and say how old it is.
+export function agreed(one, other) {
+  if (!(one > 0 && other > 0) || Math.abs(one - other) / Math.min(one, other) > 0.03) throw new Error(`the two prices don't agree: ${one} and ${other}`)
+  return Math.round(one * 100) / 100
+}
+
 export function priceOfSol(got, now) {
   const p = open(got[PYTH_SOL], PROGRAM.pyth, 'PriceUpdateV2')
   if (p[40] !== 1 || p.subarray(41, 73).toString('hex') !== PYTH_SOL_FEED) throw new Error("that isn't Pyth's price of SOL")
@@ -181,9 +186,7 @@ export function priceOfSol(got, now) {
   if (age > 15 * 60) throw new Error(`Pyth's price is ${Math.round(age / 60)} minutes old`)
   const o = open(got[ORCA_SOL], PROGRAM.orca, 'Whirlpool')
   if (key(o, 101) !== SOL || key(o, 181) !== USDC) throw new Error("that isn't Orca's pool of SOL and USDC")
-  const orca = (u128(o, 65) / 2 ** 64) ** 2 * 1000 // SOL has nine decimal places and USDC six
-  if (!(pyth > 0 && orca > 0) || Math.abs(pyth - orca) / Math.min(pyth, orca) > 0.03) throw new Error(`the two prices don't agree: ${pyth} and ${orca}`)
-  return Math.round(pyth * 100) / 100
+  return agreed(pyth, (u128(o, 65) / 2 ** 64) ** 2 * 1000) // SOL has nine decimal places and USDC six
 }
 
 // ---------------------------------------------------------------- asking
@@ -203,8 +206,10 @@ export const READERS = [
 
 // Turns one of those into something you can ask. Questions wait their turn. One that gets a bad answer is
 // asked once more after a rest. One that gets no answer at all isn't, because then it's time to ask
-// somebody else. After `stop`, a time in milliseconds, nothing more is asked.
-export function reader({ name, url, most, pause }, { fetch = globalThis.fetch, stop = Infinity, rest = 1500, patience = 6000 } = {}) {
+// somebody else. Nor is one that's been turned down. After `stop`, a time in milliseconds, nothing more is
+// asked.
+const TURNED_DOWN = [-32601, -32602, -32701] // we don't do that, not like that, and not that much at a time
+export function reader({ name, url, pause, ...more }, { fetch = globalThis.fetch, stop = Infinity, rest = 1500, patience = 6000 } = {}) {
   const next = {}
   let asked = 0
   async function once(method, params) {
@@ -224,12 +229,12 @@ export function reader({ name, url, most, pause }, { fetch = globalThis.fetch, s
       throw new Error(`${name} said ${answer.status}`)
     }
     const said = await answer.json()
-    if (said.error || said.result === undefined) throw new Error(`${name} said ${said.error?.message || 'nothing'}`)
+    if (said.error || said.result === undefined) throw Object.assign(new Error(`${name} said ${said.error?.message || 'nothing'}`), { refused: TURNED_DOWN.includes(said.error?.code) })
     return said.result
   }
   async function ask(method, params) {
     try { return await once(method, params) } catch (e) {
-      if (e.final || e.name === 'TimeoutError') throw e
+      if (e.final || e.refused || e.name === 'TimeoutError') throw e
       await nap(rest)
       return once(method, params)
     }
@@ -238,5 +243,5 @@ export function reader({ name, url, most, pause }, { fetch = globalThis.fetch, s
   // forgotten. It says there was nothing.
   let since
   const remembers = () => since ??= ask('getFirstAvailableBlock', []).then(first => first ? ask('getBlockTime', [first]) : 0)
-  return { name, most, ask, remembers, get asked() { return asked } }
+  return { name, ...more, ask, remembers, get asked() { return asked } }
 }

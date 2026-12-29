@@ -8,4 +8,4 @@
 
 **Everything else**: the words, the building, the sounds, the code, and whatever isn't a noun in the coins' pictures. Nobody has picked a licence for these yet. If you'd like to use some, open an issue and ask.
 
-Nouns doesn't run this site and hasn't approved it, and neither has pump.fun, Meteora, Pyth, Orca, PublicNode, Solana or GitHub. Their names are only here to say what things are.
+Nouns doesn't run this site and hasn't approved it, and neither has pump.fun, Meteora, Pons, Clanker, Flap, Uniswap, PancakeSwap, Orca, Pyth, Chainlink, PublicNode, GitHub, or anybody at Solana, Ethereum, Tezos, Base, BNB Chain or Robinhood. Their names are only here to say what things are.

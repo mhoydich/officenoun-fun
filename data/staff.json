@@ -790,7 +790,7 @@
       "id": "OFFICEDESK-BNB",
       "name": "office desk, bnb chain",
       "ticker": "OFFICEDESK",
-      "line": "every trade pays the office 1%, so this one's in payroll.",
+      "line": "every trade pays a 1% tax, so this one's in payroll.",
       "started": "2026-12-29T07:50:20Z",
       "chain": "BNB Chain",
       "kind": "desk",

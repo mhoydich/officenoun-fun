@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Reads the chain and writes data/now.json: the money that's really in each coin, how much of it is
+// Reads the chains and writes data/now.json: the money that's really in each coin, how much of it is
 // somebody else's, and when it was last traded.
 //
 //   node tools/read.mjs                      brings data/now.json up to date
@@ -13,9 +13,10 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { CLOCK, ORCA_SOL, PYTH_SOL, READERS, clockIn, placeOf, priceOfSol, reader, whatsInIt } from './chain.mjs'
 import { lastTrades, whatMoved } from './trades.mjs'
-import { problemsWith } from './sane.mjs'
+import { AWAY, PLACES, everything, hex, listOf, priceOf, the, whatHappened, whatsThere, worthOpening } from './desks.mjs'
+import { KINDS, problemsWith } from './sane.mjs'
 
-// The office's own wallet. It's here so that our trades can be told from other people's.
+// The office's own wallet on Solana. It's here so that our trades can be told from other people's.
 export const OFFICE = '4MwBgQYUL6sc1ke9mUUq3xPKcMhQjheufYbHo954vReh'
 const DAY = 24 * 60 * 60
 
@@ -114,11 +115,8 @@ async function readTrades(c, since, at, coins, readers, say) {
   throw why
 }
 
-// ---------------------------------------------------------------- the whole reading
-
-// Takes the staff list and the last numbers, and gives back the new ones.
-export async function takeReading({ staff, old, readers, now = Date.now() / 1000, say = () => {}, roll = Math.random }) {
-  const coins = staff.staff.filter(c => c.chain === 'Solana').map(c => ({ ...c, place: placeOf(c, OFFICE), old: old?.coins?.[c.id] }))
+// Everybody on Solana. A coin that couldn't be read just isn't in `fresh`.
+async function readSolana({ coins, readers, now, say, roll }) {
   const { money, price } = await readMoney(coins, readers, now, say)
   const fresh = {}
 
@@ -143,30 +141,141 @@ export async function takeReading({ staff, old, readers, now = Date.now() / 1000
     if (lastOther && secs(lastOther) < at - DAY) lastOther = null
     fresh[c.id] = { sol, others, last, lastOther, read: iso(at) }
   } catch (e) { say(`${c.id} keeps its last numbers: ${e.message}`) }
-
-  const read = Object.keys(fresh).length
-  if (!read) return { now: old, read, of: coins.length }
-  const kept = Object.fromEntries(coins.map(c => [c.id, fresh[c.id] || c.old]).filter(([, v]) => v))
-  const newest = Math.max(...Object.values(kept).map(v => secs(v.read)))
-  const p = price && !(old && secs(old.solUsdRead) > price.at) ? { solUsd: price.usd, solUsdRead: iso(price.at) }
-    : { solUsd: old?.solUsd ?? null, solUsdRead: old?.solUsdRead ?? null }
-  return { read, of: coins.length, now: { read: iso(newest), ...p, coins: kept } }
+  return { fresh, price }
 }
 
-// For every coin, whichever of two files read it last.
+// ---------------------------------------------------------------- the four desks on other chains
+
+// The last trade by anybody and the last by somebody else, going back from the moment of the reading as far as
+// `since`, or as far as this reader can. `whole` is whether that was all the way.
+//
+// The newest one has to have left things just as they are now. If it didn't, the list's behind, and believing
+// it would mean missing a trade. `seen` is whether we came to that one.
+async function tradesAway(c, { at, block, left }, since, r) {
+  const back = Math.max(since, at - r.back), found = { last: null, lastOther: null, whole: back === since, seen: false, opened: 0 }
+  const open = async (method, params) => {
+    const it = await r.ask(method, params)
+    if (!it) throw new Error(`${r.name} has lost something it told us about`)
+    return it
+  }
+  const timeOf = async n => Number((await open('eth_getBlockByNumber', [hex(n), false])).timestamp)
+  let to = block, early = at, pace = PLACES[c.id].pace
+  // A stretch at a time, newest first. Once we know the last trade, only today matters.
+  while (early > back && !(found.last && early < at - DAY)) {
+    // How long a block takes is only a guess, so the first one says what time it really was.
+    const from = Math.max(1, to - Math.min(r.list, Math.ceil((early - back) / pace) + 10))
+    const list = await open('eth_getLogs', [{ ...listOf(c), fromBlock: hex(from), toBlock: hex(to) }])
+    for (const hash of worthOpening(c, list)) {
+      if (found.opened === 40) return found // that's plenty, and when in doubt they're ours
+      const did = whatHappened(c, await open('eth_getTransactionReceipt', [hash]))
+      found.opened++
+      if (did.left && !found.seen) {
+        if (did.left !== left) throw new Error(`${r.name}'s list isn't up to date yet`)
+        found.seen = true
+      }
+      if (!did.trade || did.ours && found.last) continue
+      const when = await timeOf(did.block)
+      found.last ??= when
+      if (!did.ours) return { ...found, lastOther: when }
+    }
+    const began = await timeOf(from)
+    pace = (early - began) / (to - from) || pace
+    early = began; to = from - 1
+  }
+  return found
+}
+
+// One desk's reading. Everything about it comes from its own chain, so when that one's down nobody else waits
+// for it. Two of them bring the price of an ETH or a BNB along.
+async function readDesk(c, { old: o, readers, now, say }) {
+  const { kind, price: priced } = PLACES[c.id]
+  let there, price
+  for (const r of readers) {
+    let got, at
+    try {
+      got = await everything(c, r); at = Number(the('time', got))
+      if (Math.abs(now - at) > 10 * 60) throw new Error(`it's ${Math.round((now - at) / 60)} minutes behind`)
+    } catch (e) { say(`${r.name} didn't answer: ${e.message}`); continue }
+    if (priced && !price) try { price = { usd: priceOf(c, got, at), at } } catch (e) { say(`no price of ${kind.toUpperCase()} from ${r.name}: ${e.message}`) }
+    if (!there) try { there = { ...whatsThere(c, got), block: Number(the('block', got)), at } } catch (e) { say(`${c.id}: ${e.message}`) }
+    if (there && (price || !priced)) break
+  }
+  if (!there) return { price }
+  try {
+    const { much, others, mark, at } = there
+    if (o && secs(o.read) > at) throw new Error('what we have is newer')
+    let last = o?.last, lastOther = o?.lastOther
+    // If the mark's just what it was nobody has traded it, however long it's been, and there's nothing to look up.
+    if (o?.mark !== mark) {
+      const since = o ? secs(o.read) - 60 : secs(c.started) - 60
+      let found, why = new Error('nobody lists what happened')
+      for (const r of readers) if (r.list && !found) try {
+        const all = await tradesAway(c, there, since, r)
+        if (o?.mark && all.whole && !all.seen) throw new Error(`${r.name}'s list isn't up to date yet`)
+        found = all
+      } catch (e) { why = e }
+      // We'd rather wait and look again than say something wrong. After a whole day waiting isn't helping.
+      if (!found && o && at - secs(o.read) < DAY) throw why
+      if (found?.last) last = iso(found.last)
+      // Somebody's been, and nobody can tell us when any more. So it says nothing about it until the next time.
+      else if (!found?.whole) last = undefined
+      if (found?.lastOther) lastOther = iso(found.lastOther)
+      say(`${c.id}: opened ${found?.opened ?? 0}, last trade ${last || "is something we didn't see"}, by somebody else ${lastOther || 'none'}`)
+    }
+    if (!lastOther || secs(lastOther) < at - DAY) lastOther = null
+    return { price, fresh: { [kind]: much, others, ...(last && { last }), lastOther, read: iso(at), mark } }
+  } catch (e) { say(`${c.id} keeps its last numbers: ${e.message}`) }
+  return { price }
+}
+
+// ---------------------------------------------------------------- the whole reading
+
+// Takes the staff list and the last numbers, and gives back the new ones. All five chains are read at once.
+export async function takeReading({ staff, old, readers, away = {}, now = Date.now() / 1000, say = () => {}, roll = Math.random }) {
+  const coins = staff.staff.filter(c => c.chain === 'Solana').map(c => ({ ...c, place: placeOf(c, OFFICE), old: old?.coins?.[c.id] }))
+  const desks = staff.staff.filter(c => c.kind === 'desk'), fresh = {}, prices = {}
+  await Promise.all([
+    readSolana({ coins, readers, now, say, roll }).then(here => { Object.assign(fresh, here.fresh); prices.sol = here.price }),
+    ...desks.map(async c => {
+      const there = await readDesk(c, { old: old?.coins?.[c.id], readers: away[c.chain] || [], now, say })
+      if (there.fresh) fresh[c.id] = there.fresh
+      prices[PLACES[c.id].kind] ??= there.price
+    }),
+  ])
+
+  const read = Object.keys(fresh).length, of = coins.length + desks.length
+  if (!read) return { now: old, read, of }
+  const kept = Object.fromEntries(staff.staff.map(c => [c.id, fresh[c.id] || old?.coins?.[c.id]]).filter(([, v]) => v))
+  const newest = Math.max(...Object.values(kept).map(v => secs(v.read)))
+  return { read, of, now: { ...heading(iso(newest), kind => {
+    const p = prices[kind], was = old && secs(old[`${kind}UsdRead`])
+    return p && !(was > p.at) ? { [`${kind}Usd`]: p.usd, [`${kind}UsdRead`]: iso(p.at) } : old
+  }), coins: kept } }
+}
+
+// What stands above the coins: when it was read, and what one of each kind of money costs, always in the same order.
+// The price of an ETH or a BNB is left out until somebody has read one, so a file from before we had desks there
+// is as good as any other.
+function heading(read, priceIn) {
+  const top = { read }
+  for (const kind of KINDS) for (const key of [`${kind}Usd`, `${kind}UsdRead`]) {
+    const it = priceIn(kind)?.[key]
+    if (kind === 'sol' || it !== undefined) top[key] = it ?? null
+  }
+  return top
+}
+
+// For every coin and every price, whichever of two files read it last.
 export function newerOf(a, b) {
   if (!a || !b) return a || b
   const coins = { ...a.coins }
   for (const [id, v] of Object.entries(b.coins)) if (!coins[id] || v.read > coins[id].read) coins[id] = v
-  const p = b.solUsdRead > a.solUsdRead ? b : a
-  return { read: b.read > a.read ? b.read : a.read, solUsd: p.solUsd, solUsdRead: p.solUsdRead, coins }
+  return { ...heading(b.read > a.read ? b.read : a.read, kind => (b[`${kind}UsdRead`] || '') > (a[`${kind}UsdRead`] || '') ? b : a), coins }
 }
 
 // One coin to a line, so people can read it too.
 export const written = now => `{
-  "read": ${JSON.stringify(now.read)},
-  "solUsd": ${JSON.stringify(now.solUsd)},
-  "solUsdRead": ${JSON.stringify(now.solUsdRead)},
+${Object.entries(heading(now.read, () => now)).map(([key, v]) => `  ${JSON.stringify(key)}: ${JSON.stringify(v)},`).join('\n')}
   "coins": {
 ${Object.entries(now.coins).map(([id, v]) => `    ${JSON.stringify(id)}: ${JSON.stringify(v)}`).join(',\n')}
   }
@@ -175,7 +284,9 @@ ${Object.entries(now.coins).map(([id, v]) => `    ${JSON.stringify(id)}: ${JSON.
 
 // The tests give it another folder and pretend readers. Nobody else needs to.
 export async function main(args, { root = new URL('../', import.meta.url), begun = Date.now(), clock = begun,
-  readers = READERS.map(r => reader(r, { stop: begun + 45000 })), say = console.log } = {}) {
+  readers = READERS.map(r => reader(r, { stop: begun + 45000 })),
+  away = Object.fromEntries(Object.entries(AWAY).map(([chain, list]) => [chain, list.map(r => reader(r, { stop: begun + 45000 }))])),
+  say = console.log } = {}) {
   const path = fileURLToPath(new URL('data/now.json', root)), dry = args.includes('--dry')
   const staff = JSON.parse(readFileSync(new URL('data/staff.json', root), 'utf8'))
   const open = file => {
@@ -193,8 +304,9 @@ export async function main(args, { root = new URL('../', import.meta.url), begun
   const ours = open(path), old = newerOf(ours, args.includes('--old') ? open(args[args.indexOf('--old') + 1]) : null)
   if (old && (!ours || written(old) !== written(ours))) save(old)
 
-  const { now, read, of } = await takeReading({ staff, old, readers, now: clock / 1000, say })
-  say(`read ${read} of ${of} in ${((Date.now() - begun) / 1000).toFixed(1)} seconds, with ${readers.map(r => `${r.asked} questions to ${r.name}`).join(' and ')}`)
+  const { now, read, of } = await takeReading({ staff, old, readers, away, now: clock / 1000, say })
+  const asked = [...readers, ...Object.values(away).flat()].filter(r => r.asked).map(r => `${r.asked} to ${r.name}`)
+  say(`read ${read} of ${of} in ${((Date.now() - begun) / 1000).toFixed(1)} seconds. questions asked: ${asked.join(', ')}`)
   const wrong = now ? problemsWith(now, staff, { missing: true, clock }) : ['there are no numbers at all']
   if (wrong.length) { say(`not writing that down: ${wrong.join('; ')}`); return 1 }
   if (read) save(now)
