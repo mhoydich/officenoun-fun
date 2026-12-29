@@ -96,7 +96,7 @@ test('what has to be said is said, in ordinary words on the page itself', () => 
   assert.match(text, /a wallet that isn't the office's traded that coin in the last day/)
   // Two kinds of light are on when somebody gets here and don't mean that, so the page owns up to both.
   assert.match(text, /if somebody sent you to one window, that one's on/)
-  assert.match(text, /we've put every light on for you. they're all just lights/)
+  assert.match(text, /this is a picture from \w+ \d+, 20\d\d. we've put every light on for you, and they're all just lights/)
   assert.match(text, /all the times are el segundo time/)
   assert.doesNotMatch(text, /nobody's counting/) // whoever puts the page up keeps a note of who asked for it
   assert.ok(Object.values(scripts).some(s => s.includes('ours is the one at this address, all of it.')))

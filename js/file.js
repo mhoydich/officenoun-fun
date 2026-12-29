@@ -54,7 +54,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     const shot = el('figure', { class: 'shot snap' }, drawn(p), paperclip())
     if (p.picture) {
       const img = new Image()
-      img.alt = `the picture on the ${spoken(p)} coin`; img.decoding = 'async'
+      img.alt = `the coin's own picture: ${spoken(p)}`; img.decoding = 'async'
       img.onload = () => { if (shot.isConnected) { shot.classList.remove('snap'); shot.firstChild.replaceWith(img) } }
       img.src = p.picture
     }
