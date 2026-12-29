@@ -66,8 +66,9 @@ export function pavement(g, bx, plan, wide) {
     const wet = clamp(lit * (1 - (j - 11) / 22) * 0.4)
     return mix([19, 20, 30], [150, 104, 74], wet).map(q => q * (1 + (roll() - 0.5) * 0.12))
   }), 0, y)
-  // The street lamp.
+  // The street lamp, with a bit of its own light round its head.
   const put = (x, dy, w, h, c) => { g.fillStyle = c; g.fillRect(lampX + x, y + dy, w, h) }
+  g.drawImage(dots(21, 19, (i, j) => [255, 208, 140, 0.34 * clamp(1 - Math.hypot(i - 10, (j - 8) * 1.1) / 10) ** 1.6]), lampX + 3, y - 54)
   put(0, -47, 2, 51, '#2c3149'); put(0, -47, 1, 51, '#5c668f'); put(-1, 3, 4, 2, '#1c2033')
   put(0, -49, 12, 1, '#5c668f'); put(1, -48, 11, 1, '#2c3149'); put(9, -49, 8, 2, '#3a4160'); put(10, -47, 6, 1, '#fff0c0')
   // A hydrant.
@@ -75,21 +76,22 @@ export function pavement(g, bx, plan, wide) {
   q(1, -5, 3, 1, '#ffb27a'); q(0, -4, 5, 7, '#c8452f'); q(0, -4, 1, 7, '#f08a62'); q(-1, -2, 7, 2, '#a5341f'); q(0, 3, 5, 1, '#6f2317')
 }
 
-// The rest of the block, either side. Only a wide screen gets to see it.
-export function block(g, bx, plan, wide) {
+// The rest of the block, either side. Only a wide screen gets to see it. moon is which side of us that's on.
+export function block(g, bx, plan, wide, moon) {
   const y = plan.ground, roll = dice(1911), left = bx - 4, right = bx + WIDE + 4
   const put = (x, up, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), y - up, Math.round(w), h) }
   const palm = (x, up, lean) => {
-    for (let k = 0; k < up; k++) put(x + lean * (k / up) ** 2, k + 1, k < 5 ? 3 : 2, 1, k % 5 === 0 ? '#1c1d2c' : '#141522')
+    for (let k = 0; k < up; k++) { const tx = x + lean * (k / up) ** 2, w = k < 5 ? 3 : 2; put(tx, k + 1, w, 1, k % 5 === 0 ? '#1c1d2c' : '#141522'); put(moon > 0 ? Math.round(tx) + w - 1 : tx, k + 1, 1, 1, '#23283d') }
     const tx = Math.round(x + lean), ty = y - up
-    for (const [dx, dy, n] of [[-1, -0.55, 11], [1, -0.55, 11], [-1, 0.05, 12], [1, 0.05, 12], [-0.5, -1, 8], [0.6, -1, 8], [-0.8, 0.6, 9], [0.8, 0.6, 9]]) for (let k = 0; k < n; k++) { const f = k / n; g.fillStyle = k % 2 ? '#10121d' : '#181b2a'; g.fillRect(Math.round(tx + dx * k), Math.round(ty + dy * k * 0.6 + f * f * 5), 2, 1 + (k % 3 === 0)) }
+    for (const [dx, dy, n] of [[-1, -0.55, 11], [1, -0.55, 11], [-1, 0.05, 12], [1, 0.05, 12], [-0.5, -1, 8], [0.6, -1, 8], [-0.8, 0.6, 9], [0.8, 0.6, 9]]) for (let k = 0; k < n; k++) { const f = k / n; g.fillStyle = k % 2 ? '#10121d' : '#23283d'; g.fillRect(Math.round(tx + dx * k), Math.round(ty + dy * k * 0.6 + f * f * 5), 2, 1 + (k % 3 === 0)) }
   }
   const shop = (x, w, up, wall, kind) => {
-    put(x, up, w, up, wall); put(x - 1, up, w + 2, 2, '#30354d'); put(x - 1, up, w + 2, 1, '#4c5577')
+    put(x, up, w, up, wall); put(x - 1, up, w + 2, 4, '#2d324c'); put(x - 1, up, w + 2, 1, '#4c5577')
     const n = Math.floor(w / 26)
     if (up > 36) for (let i = 0; i < n; i++) { const wx = x + 6 + i * (w - 12) / n, on = roll() < 0.2; put(wx, up - 7, 12, 14, on ? '#c98a4a' : '#0c0f1b'); put(wx, up - 7, 12, 1, '#2f344c'); put(wx + 6, up - 7, 1, 14, '#2f344c'); if (on) put(wx + 1, up - 8, 5, 6, '#e8b06a') }
     put(x + 4, 20, w - 8, 18, kind === 'open' ? '#3d2f35' : '#0d101c'); put(x + 4, 20, w - 8, 1, '#3a405c')
     for (let i = 0; i <= n; i++) put(x + 4 + i * (w - 9) / n, 20, 1, 18, '#30354d')
+    put(x + 2, 26, w - 3, 1, '#2d324c')
     for (let i = 0; i < w - 4; i += 6) { put(x + 2 + i, 25, 3, 5, '#4b2c3c'); put(x + 5 + i, 25, 3, 5, '#6d6872') }
   }
   // Going west there's the sea; going east there's more of the same.
@@ -103,14 +105,15 @@ export function block(g, bx, plan, wide) {
 }
 
 // ---- downstairs ----
-const SOIL = [[40, 30, 26], [34, 24, 21], [29, 20, 18], [24, 16, 15], [20, 13, 13]]
+// The last of it's the colour the page goes on in.
+const SOIL = [[40, 30, 26], [34, 24, 21], [29, 20, 18], [24, 16, 15], [27, 19, 16]]
 export function earth(g, bx, plan, wide) {
   const roll = dice(2019), rows = plan.rows, all = plan.tall
   g.drawImage(dots(wide, all, (x, y) => {
     if (y < 5) return [22, 23, 33].map(q => q * (y === 0 ? 0.8 : 1 + (roll() - 0.5) * 0.2))
     if (y < 8) return roll() < 0.5 ? [58, 56, 60] : [40, 38, 44]
     const wob = Math.sin(x / 17) * 2.4 + Math.sin(x / 7.3 + 2) * 1.2, k = clamp((y - 8 + wob) / (all - 8)) * 4.2, i = Math.min(4, Math.floor(k)), seam = k - i < 0.05 && i ? 1.28 : 1
-    const r = roll(); return SOIL[i].map(q => q * seam * (r < 0.05 ? 1.35 : r > 0.95 ? 0.72 : 1))
+    const r = roll(), rough = 0.05 * clamp((all - y) / 10); return SOIL[i].map(q => q * seam * (r < rough ? 1.35 : r > 1 - rough ? 0.72 : 1))
   }), 0, 0)
   const put = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
   // Stones, a bone, and roots off whatever's growing upstairs.
@@ -129,8 +132,10 @@ export function earth(g, bx, plan, wide) {
   }
   // Pipes down the outside, with a drip or two of rust.
   for (const [x, c] of [[left - 6, '#4a5a5c'], [left - 11, '#5a4038'], [right + 4, '#5a4038'], [right + 9, '#4a5a5c']]) if (x > -3 && x < wide) {
-    put(x, 8, 3, all - 8, c); put(x, 8, 1, all - 8, css(mix(rgb(c), [255, 255, 255], 0.22))); put(x + 2, 8, 1, all - 8, css(mix(rgb(c), [0, 0, 0], 0.45)))
-    for (let y = 30; y < all; y += 47) { put(x - 1, y, 5, 3, css(mix(rgb(c), [0, 0, 0], 0.25))); put(x - 1, y, 5, 1, css(mix(rgb(c), [255, 255, 255], 0.2))) }
+    const end = all - 13, joint = y => { put(x - 1, y, 5, 3, css(mix(rgb(c), [0, 0, 0], 0.25))); put(x - 1, y, 5, 1, css(mix(rgb(c), [255, 255, 255], 0.2))) }
+    put(x, 8, 3, end - 8, c); put(x, 8, 1, end - 8, css(mix(rgb(c), [255, 255, 255], 0.22))); put(x + 2, 8, 1, end - 8, css(mix(rgb(c), [0, 0, 0], 0.45)))
+    for (let y = 30; y < end; y += 47) joint(y)
+    joint(end)
   }
 }
 

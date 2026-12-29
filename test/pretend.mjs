@@ -51,8 +51,9 @@ export class Chain {
     return this
   }
 
-  // Somebody buys, or sells if the numbers are below zero. No coins and no money is a robot knocking.
-  move(id, { who = 'somebody', coins = 0, sol = 0, at = this.now - 60, err = null }) {
+  // Somebody buys, or sells if the numbers are below zero. No coins and no money is a robot knocking. `who` is
+  // whose coins they are, and `signer` is whoever signed for it.
+  move(id, { who = 'somebody', signer = who, coins = 0, sol = 0, at = this.now - 60, err = null }) {
     const p = this.places[id], got = this.got, mine = who === OFFICE
     const money = p.type === 'pump' ? [p.curve, 32] : p.type === 'meteora' ? [p.curve, 240] : [p.solVault, 64]
     const lamports = Math.round(sol * 1e9), units = Math.round(coins * 1e6)
@@ -63,7 +64,7 @@ export class Chain {
       if (p.type === 'meteora') put(got, p.solVault, 64, number(got, p.solVault, 64) + lamports)
       if (mine) put(got, p.ours, 64, theirs + units)
     }
-    const keys = [who, p.curve, p.vault, p.solVault || 'nothing', account], rent = 2000000, change = err ? 0 : 1
+    const keys = [signer, p.curve, p.vault, p.solVault || 'nothing', account], rent = 2000000, change = err ? 0 : 1
     const side = k => [
       { accountIndex: 2, mint: p.mint, owner: p.curve, uiTokenAmount: { amount: String(vault - units * k) } },
       { accountIndex: 4, mint: p.mint, owner: who, uiTokenAmount: { amount: String(theirs + units * k) } },
@@ -74,7 +75,7 @@ export class Chain {
       meta: { err, preBalances: [0, had + rent, 0, 0, 0], postBalances: [0, had + rent + lamports * change, 0, 0, 0], preTokenBalances: side(0), postTokenBalances: side(change) },
     }
     ;(this.list[p.curve] ??= []).push({ signature: `number ${++this.count}`, blockTime: at, err, tx })
-    if (coins && !err) (this.trades[id] ??= []).push({ who, at })
+    if (coins && !err) (this.trades[id] ??= []).push({ at, ours: [who, signer].includes(OFFICE), byUs: signer === OFFICE || mine && (coins < 0 || undefined) })
     return this
   }
 
@@ -82,10 +83,10 @@ export class Chain {
   truth(id) {
     const p = this.places[id], got = this.got, supply = number(got, p.mint, 36)
     const sol = p.type === 'pump' ? number(got, p.curve, 32) : p.type === 'meteora' ? number(got, p.curve, 240) : number(got, p.solVault, 64)
-    const trades = (this.trades[id] || []).filter(t => t.at <= this.now), other = trades.findLast(t => t.who !== OFFICE && t.at >= this.now - DAY)
+    const trades = (this.trades[id] || []).filter(t => t.at <= this.now), last = trades.at(-1), other = trades.findLast(t => !t.ours && t.at >= this.now - DAY)
     return {
       sol: sol / 1e9, others: Math.round((supply - number(got, p.vault, 64) - number(got, p.ours, 64)) / supply * 1e9) / 1e9,
-      last: trades.length ? iso(trades.at(-1).at) : null, lastOther: other ? iso(other.at) : null, read: iso(this.now),
+      last: last ? iso(last.at) : null, ...(last && last.byUs !== undefined && { byUs: last.byUs }), lastOther: other ? iso(other.at) : null, read: iso(this.now),
     }
   }
 

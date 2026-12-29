@@ -1,9 +1,10 @@
 // The petty cash tin, with the lid off, looking straight down into it. You can push the money about.
-import { css, dice, dots, sheet } from './paint.js'
+import { clamp, css, dice, dots, sheet } from './paint.js'
 import { face, shade, spread } from './faces.js'
 import { isNote } from './money.js'
 
 const WALL = 5                       // the tin's edge
+const OVER = 21, UNDER = 14          // how much dirt there is above it and below
 const DRAG = { coin: 150, note: 330 } // how quickly each one stops, in dots a second, a second
 const THUMB = 7, HAND = 3            // how big a finger is, pushing, and a mouse's hand
 
@@ -15,9 +16,11 @@ export function makeTin(canvas, ears, still) {
   // The tin's drawn sitting in the ground, because that's how far down we are.
   function draw() {
     const roll = dice(96), [c, k] = sheet(W, H)
-    k.drawImage(dots(W, H, (x, y) => { const r = roll(); return [27, 19, 16].map(q => q * (r < 0.05 ? 1.4 : r > 0.95 ? 0.7 : 1)) }), 0, 0)
-    for (let i = 0; i < W / 7; i++) { const x = roll() * W | 0, y = roll() * H | 0, w = 2 + roll() * 5 | 0; k.fillStyle = '#3a2e2a'; k.fillRect(x, y, w, Math.ceil(w * 0.6)); k.fillStyle = '#4d3f39'; k.fillRect(x, y, w - 1, 1) }
-    const box = (x, y, w, h, ink) => { k.fillStyle = ink; k.fillRect(bx + x, y, w, h) }, y = 9
+    // A bit rougher than the page around it, and smooth again by the edge.
+    const rough = y => 0.05 * clamp(Math.min(y / (OVER - 6), (H - y) / UNDER))
+    k.drawImage(dots(W, H, (x, y) => { const r = roll(), n = rough(y); return [27, 19, 16].map(q => q * (r < n ? 1.4 : r > 1 - n ? 0.7 : 1)) }), 0, 0)
+    for (let i = 0; i < W / 7; i++) { const x = roll() * W | 0, y = 8 + roll() * (H - 18) | 0, w = 2 + roll() * 5 | 0; k.fillStyle = '#3a2e2a'; k.fillRect(x, y, w, Math.ceil(w * 0.6)); k.fillStyle = '#4d3f39'; k.fillRect(x, y, w - 1, 1) }
+    const box = (x, y, w, h, ink) => { k.fillStyle = ink; k.fillRect(bx + x, y, w, h) }, y = OVER
     // The lid's behind it, folded back, with the lock.
     box(4, y - 6, tw - 8, 6, '#6f2418'); box(4, y - 6, tw - 8, 1, '#b4523a'); box(tw / 2 - 5 | 0, y - 5, 10, 4, '#c9973f'); box((tw / 2 | 0) - 1, y - 4, 2, 2, '#3a2410')
     box(18, y - 2, 12, 3, '#8a8f99'); box(tw - 30, y - 2, 12, 3, '#8a8f99')
@@ -31,11 +34,13 @@ export function makeTin(canvas, ears, still) {
   }
 
   function lay(cents, wide) {
-    W = canvas.width = wide; tw = Math.min(wide - 8, 236); bx = Math.floor((wide - tw) / 2)
+    // In line with the words over it, if there's room.
+    const p = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--p')) || 2
+    W = canvas.width = wide; tw = Math.min(wide - 8, Math.floor(620 / p)); bx = Math.floor((wide - tw) / 2)
     const s = spread(cents, tw - WALL * 2 - 10)
     th = Math.max(74, s.tall + WALL * 2 + 14)
-    H = canvas.height = th + 9 + 14
-    list = s.list.map(q => { const coin = !isNote(q.v), w = q.f.width, h = q.f.height; return { v: q.v, wad: q.wad, f: q.f, s: shade(q), coin, w, h, r: w / 2, x: bx + WALL + 6 + q.x + w / 2 + Math.floor((tw - WALL * 2 - 12 - s.wide) / 2), y: 9 + WALL + 7 + q.y + h / 2, vx: 0, vy: 0, held: null, met: new Map() } })
+    H = canvas.height = th + OVER + UNDER
+    list = s.list.map(q => { const coin = !isNote(q.v), w = q.f.width, h = q.f.height; return { v: q.v, wad: q.wad, f: q.f, s: shade(q), coin, w, h, r: w / 2, x: bx + WALL + 6 + q.x + w / 2 + Math.floor((tw - WALL * 2 - 12 - s.wide) / 2), y: OVER + WALL + 7 + q.y + h / 2, vx: 0, vy: 0, held: null, met: new Map() } })
     draw(); paint()
   }
 
@@ -81,7 +86,7 @@ export function makeTin(canvas, ears, still) {
     // Coins ride along on a note that's being moved.
     for (const n of list) if (!n.coin && n.held) for (const p of coins) if (!p.held && Math.abs(p.x - n.x) < n.w / 2 && Math.abs(p.y - n.y) < n.h / 2) { p.vx += (n.vx - p.vx) * 0.12; p.vy += (n.vy - p.vy) * 0.12 }
     for (const p of list) {
-      const hw = p.w / 2, hh = p.h / 2, x0 = bx + WALL + hw, x1 = bx + tw - WALL - hw, y0 = 9 + WALL + hh, y1 = 9 + th - WALL - hh
+      const hw = p.w / 2, hh = p.h / 2, x0 = bx + WALL + hw, x1 = bx + tw - WALL - hw, y0 = OVER + WALL + hh, y1 = OVER + th - WALL - hh
       if (p.x < x0 || p.x > x1) { clink(p, 'x', Math.abs(p.vx) * 0.7, now); p.x = p.x < x0 ? x0 : x1; p.vx *= -0.3 }
       if (p.y < y0 || p.y > y1) { clink(p, 'y', Math.abs(p.vy) * 0.7, now); p.y = p.y < y0 ? y0 : y1; p.vy *= -0.3 }
     }

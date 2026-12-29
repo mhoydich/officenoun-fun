@@ -2,7 +2,7 @@
 import { sheet as blank, stamp } from './paint.js'
 import { layDown } from './faces.js'
 import { inside } from './money.js'
-import { amount, born, cash, day, floorName, inIt, joke, many, promise, read, sending, share, spoken, wentOut } from './words.js'
+import { amount, born, cash, floorName, inIt, joke, lastTrade, many, promise, read, sending, share, spoken, wentOut } from './words.js'
 
 // The one coin that's left pump.fun's curve, and when.
 const LEFT = { OFFICENOUN: '2026-12-21T04:51:24Z' }
@@ -31,8 +31,12 @@ function paperclip() {
   return c
 }
 
+const OUT = 280, BACK = 220   // how long the paper takes to come out, and to go back
+const PATIENCE = 1500         // how long a picture has to turn up
+
 // drawn(who) gives a canvas of them at their desk. floorOf says which floor they're on, and beside who's either side.
-export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, go, gone }) {
+// going(ms) hears when it starts to go back and how long that'll take, and gone() when it has.
+export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, go, going, gone }) {
   let who = null
 
   function petty(p) {
@@ -51,15 +55,22 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     return v.others > 0 ? `${share(v.others)} of it's somebody else's.` : 'us. nobody else has any.'
   }
 
-  function sheet(p) {
+  // The coin's own picture, on blank paper until it's here. If it isn't soon, there's a photo of them at their desk.
+  function photo(p) {
+    const shot = el('figure', { class: 'shot' }, paperclip()), snap = () => { shot.classList.add('snap'); shot.prepend(drawn(p)) }
+    if (!p.picture) { snap(); return shot }
+    const img = new Image(), late = setTimeout(snap, PATIENCE)
+    img.alt = `the coin's own picture: ${spoken(p)}`; img.decoding = 'async'; img.src = p.picture
+    img.decode().then(() => {
+      clearTimeout(late); img.className = 'over'; shot.append(img)
+      const settle = () => { shot.classList.remove('snap'); shot.querySelector('canvas:not(.clip)')?.remove() }
+      if (still()) settle(); else img.animate([{ opacity: 0 }, { opacity: 1 }], 140).onfinish = settle
+    }, () => { if (!shot.classList.contains('snap')) { clearTimeout(late); snap() } })
+    return shot
+  }
+
+  function sheet(p, shot = photo(p)) {
     const v = money()?.coins?.[p.id], status = el('span', { class: 'did', role: 'status' }), [before, after] = beside(p.id)
-    const shot = el('figure', { class: 'shot snap' }, drawn(p), paperclip())
-    if (p.picture) {
-      const img = new Image()
-      img.alt = `the coin's own picture: ${spoken(p)}`; img.decoding = 'async'
-      img.onload = () => { if (shot.isConnected) { shot.classList.remove('snap'); shot.firstChild.replaceWith(img) } }
-      img.src = p.picture
-    }
     const copy = el('button', { type: 'button', class: 'copy' }, 'copy it')
     copy.addEventListener('click', async () => { copy.textContent = await toClipboard(p.address, address) ? 'copied' : "it's picked out. copy it from there"; setTimeout(() => { copy.textContent = 'copy it' }, 2600) })
     const address = el('span', { class: 'address' }, p.address)
@@ -87,7 +98,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
         whose(p) && typed('belongs to', whose(p)),
         p.kind === 'old' && typed('made so far', many(p.made)),
         p.kind === 'old' && p.out != null && typed('left the office', wentOut(p)),
-        v?.last && typed('last trade', day(Date.parse(v.last))),
+        v?.last && typed('last trade', lastTrade(v)),
         p.note && typed('note', el('span', { class: 'red' }, p.note + '.')),
         TAX[p.id] && typed('tax', TAX[p.id]),
         p.kind === 'desk' && typed('same name', DESKS),
@@ -105,7 +116,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
   }
   const wide = () => document.documentElement.classList.contains('beside'), side = () => document.documentElement.classList.contains('side')
   function slide(from, to, ms, ease) { return dialog.animate([{ transform: from }, { transform: to }], { duration: ms, easing: ease, fill: 'both' }) }
-  const off = () => side() ? 'translateX(-105%)' : wide() ? 'translateX(105%)' : 'translateY(105%)'
+  const off = () => side() ? 'translateX(-110%)' : wide() ? 'translateX(110%)' : 'translateY(105%)'
   // turned is when it last came out or went back, and leaving's while it's on its way.
   let moving = null, leaving = false, turned = -1e9
 
@@ -120,13 +131,14 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     dialog.scrollTop = 0
     count(); ears.paper()
     moving?.cancel(); moving = null
-    if (!still()) moving = again ? slide(wide() ? 'translateX(14px)' : 'translateY(14px)', 'none', 180, 'ease-out') : slide(off(), 'none', 340, 'cubic-bezier(.16,.84,.3,1)')
+    if (!still()) moving = again ? slide(wide() ? 'translateX(14px)' : 'translateY(14px)', 'none', 180, 'ease-out') : slide(off(), 'none', OUT, 'cubic-bezier(.2,.9,.25,1)')
   }
   function shut() {
     if (!dialog.open || leaving) return
     leaving = true; turned = performance.now(); ears.paper()
+    document.documentElement.classList.remove('reading'); going(still() ? 0 : BACK)
     if (still()) return away()
-    moving = slide('none', off(), 200, 'cubic-bezier(.5,0,.9,.5)')
+    moving = slide('none', off(), BACK, 'cubic-bezier(.32,0,.67,1)')
     moving.onfinish = () => { away(); moving?.cancel(); moving = null }
   }
   // A busy browser can be slow to say it's shut, and there could be another one out by then. So nobody waits to be told.
@@ -147,7 +159,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
   dialog.addEventListener('mousedown', e => { if (e.target === dialog) e.preventDefault() })
   addEventListener('resize', () => { if (dialog.open) count() })
 
-  return { open, shut, again() { if (who) { const p = who, y = dialog.scrollTop; dialog.replaceChildren(sheet(p)); count(); dialog.scrollTop = y } }, get who() { return who }, turning: at => at - turned < 400 && at - turned > -1500 }
+  return { open, shut, again() { if (who) { const y = dialog.scrollTop; dialog.replaceChildren(sheet(who, dialog.querySelector('.shot'))); count(); dialog.scrollTop = y } }, get who() { return who }, turning: at => at - turned < 400 && at - turned > -1500 }
 }
 
 async function toClipboard(text, shown) {

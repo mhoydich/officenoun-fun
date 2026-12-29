@@ -74,7 +74,7 @@ export class Away {
     this.money += money
     this.got.kept = [this.got.kept[0] - coins]
     if (WALLETS.includes(who)) this.got.ours = [this.got.ours[0] + coins]; else this.elsewhere += coins
-    this.trades.push({ at: this.timeOf(this.blockAt(at)), ours: WALLETS.includes(who) || WALLETS.includes(sender) })
+    this.trades.push({ at: this.timeOf(this.blockAt(at)), ours: WALLETS.includes(who) || WALLETS.includes(sender), byUs: WALLETS.includes(sender) || (WALLETS.includes(who) ? undefined : false) })
     const moved = { address: c.address.toLowerCase(), topics: [topic('Transfer'), named(bought ? place.keeper : who), named(bought ? who : place.keeper)], data: rows([size]) }
     this.write(at, sender, place.pool ? [
       { address: place.keeper, topics: [topic('Swap'), place.pool, named('0x99')], data: rows([-money, coins, this.root, this.pot, tickAt(this.root), 0]) }, moved,
@@ -99,10 +99,10 @@ export class Away {
 
   // What a perfect reader would say right now.
   truth() {
-    const trades = this.trades.filter(t => t.at <= this.now).sort((a, b) => a.at - b.at), other = trades.findLast(t => !t.ours && t.at >= this.now - DAY)
+    const trades = this.trades.filter(t => t.at <= this.now).sort((a, b) => a.at - b.at), last = trades.at(-1), other = trades.findLast(t => !t.ours && t.at >= this.now - DAY)
     const [, held, out] = this.got.curve || []
     return {
-      [this.place.kind]: billionths(this.money), others: Math.round(Number(this.elsewhere) / 1e18) / 1e9, ...(trades.length && { last: iso(trades.at(-1).at) }),
+      [this.place.kind]: billionths(this.money), others: Math.round(Number(this.elsewhere) / 1e18) / 1e9, ...(last && { last: iso(last.at) }), ...(last && last.byUs !== undefined && { byUs: last.byUs }),
       lastOther: other ? iso(other.at) : null, read: iso(this.now), mark: this.place.pool ? String(this.root) : `${held} ${out} ${this.got['tax paid'][0] + this.got['tax waiting'][0]}`,
     }
   }

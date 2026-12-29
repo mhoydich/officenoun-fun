@@ -88,9 +88,30 @@ export function spread(cents, room) {
   if (row.length) end()
   return { list: out, tall: Math.max(0, y - 3), wide: Math.max(0, ...out.map(q => q.x + q.f.width)) }
 }
+// With wads there's too much for that, so it's a heap. They're stacked like bricks, and every row covers most of the last.
+const size = p => p.wad ? [BILL[0] + 2, BILL[1] + 4] : isNote(p.v) ? BILL : [ACROSS[p.v], ACROSS[p.v]]
+export function heap(cents, room) {
+  const all = pieces(cents), wads = all.filter(p => p.wad), loose = all.filter(p => !p.wad), [w, h] = size({ wad: true }), rows = [], list = []
+  let base = 1
+  while (base * (base + 1) / 2 < wads.length && w + base * 24 <= room) base++
+  for (let left = wads.length; left; left -= rows.at(-1)) rows.push(Math.min(left, Math.max(1, base * (base + 1) / 2 < wads.length ? base - rows.length % 2 : base - rows.length)))
+  const along = Math.min(34, Math.floor((room - w) / Math.max(1, base - 1))), up = Math.min(11, Math.max(3, Math.floor(66 / rows.length)))
+  rows.forEach((n, r) => { for (let i = 0; i < n; i++) list.push({ ...wads[0], x: Math.floor((rows[0] - n) * along / 2) + i * along, y: (rows.length - 1 - r) * up }) })
+  let y = (rows.length - 1) * up + h + 2, x = 0, row = [], step = 0
+  loose.forEach((p, i) => {
+    const [wide, tall] = size(p), was = loose[i - 1]
+    if (was) x += was.v === p.v ? step : isNote(was.v) ? 16 : size(was)[0] + 1
+    // Coins of the same sort close up a bit if that keeps them in one row.
+    if (was?.v !== p.v) step = isNote(p.v) ? 15 : Math.max(6, Math.min(Math.ceil(wide * 0.6), Math.floor((room - x - wide) / (loose.filter(q => q.v === p.v).length - 1 || 1))))
+    if (was && (x + wide > room || isNote(was.v) !== isNote(p.v))) { y += isNote(p.v) ? 13 : isNote(was.v) ? BILL[1] + 2 : 14; x = 0; row = [] }
+    const q = { ...p, x, y, tall }
+    row.push(q); list.push(q)
+    const most = Math.max(...row.map(q => q.tall)); for (const q of row) q.y = y + most - q.tall
+  })
+  return { list, wide: Math.max(...list.map(q => q.x + size(q)[0])), tall: Math.max(...list.map(q => q.y + size(q)[1])) }
+}
 export function layDown(canvas, cents, room) {
-  const s = spread(cents, room), g = canvas.getContext('2d')
+  const s = pieces(cents).some(p => p.wad) ? heap(cents, room) : spread(cents, room), g = canvas.getContext('2d')
   canvas.width = Math.max(1, s.wide + 1); canvas.height = Math.max(1, s.tall + 1)
-  for (const q of s.list) { g.globalAlpha = 0.24; g.drawImage(shade(q), q.x + 1, q.y + 1); g.globalAlpha = 1; g.drawImage(q.f, q.x, q.y) }
-  return s
+  for (const q of s.list) { g.globalAlpha = 0.24; g.drawImage(shade(q), q.x + 1, q.y + 1); g.globalAlpha = 1; g.drawImage(face(q), q.x, q.y) }
 }

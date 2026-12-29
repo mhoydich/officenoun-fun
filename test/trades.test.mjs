@@ -15,7 +15,7 @@ for (const { what, says, place, tx } of saved) test(`for real: ${what}`, () => {
   const { trade } = whatMoved(tx, place, 'office')
   if (!says) return assert.equal(trade, null)
   assert.equal(trade.kind, says.kind)
-  assert.equal(trade.ours, says.ours)
+  assert.equal(trade.ours, says.ours); assert.equal(trade.byUs, says.ours)
   assert.equal(trade.at, tx.blockTime)
   assert.ok(Math.abs(trade.coins - says.coins) < 0.000002, `${trade.coins} coins, and the exchange says ${says.coins}`)
 })
@@ -68,16 +68,35 @@ test("it's ours if the office signed it, or if they were the office's coins", ()
   assert.equal(judge({ ...sale, a: [40, 0], "office's coins": [7, 7] }).ours, false)
 })
 
+test('"that was us" is only for when we are certain', () => {
+  const buy = { "curve's coins": [100, 60], money: [50, 90] }, sale = { "curve's coins": [60, 100], money: [90, 50] }, says = o => { const { ours, byUs } = judge(o); return [ours, byUs] }
+  // The office signed it, whoever the coins were for.
+  assert.deepEqual(says({ ...buy, "office's coins": [0, 40], signer: 'office' }), [true, true])
+  assert.deepEqual(says({ ...buy, a: [0, 40], signer: 'office' }), [true, true])
+  // The office's own coins were sold, whoever took them there.
+  assert.deepEqual(says({ ...sale, "office's coins": [40, 0] }), [true, true])
+  // It has nothing to do with the office, even if the office has some too.
+  assert.deepEqual(says({ ...buy, a: [0, 40] }), [false, false])
+  assert.deepEqual(says({ ...sale, a: [40, 0], "office's coins": [7, 7] }), [false, false])
+  // Somebody bought us some. Some of them were ours and some weren't. Ours went the other way. Nobody can say.
+  assert.deepEqual(says({ ...buy, "office's coins": [0, 40] }), [true, undefined])
+  assert.deepEqual(says({ ...buy, a: [0, 30], "office's coins": [0, 10] }), [true, undefined])
+  assert.deepEqual(says({ ...sale, a: [30, 0], "office's coins": [10, 0] }), [true, undefined])
+  assert.deepEqual(says({ ...sale, a: [45, 0], "office's coins": [2, 7] }), [false, undefined])
+})
+
 // Made-up histories, to see that the quick way of finding the last trade finds the same one as opening
 // every transaction would.
 function history(random, size) {
   const list = []
   let sol = 1000, coins = 1000000
+  // Now and then nobody can be certain whose it was.
+  const somebodys = n => { const ours = random() < 0.6; return { ours, byUs: n % 5 ? ours : undefined } }
   for (let i = 0; i < size; i++) {
     const before = { sol, coins }, dice = random(), t = { blockTime: 100000 + i * 100, signature: String(i) }
     let trade = null, touched = true
-    if (dice < 0.03) { const n = 1 + Math.floor(random() * 50); sol += n; coins -= n * 7; trade = { at: t.blockTime, ours: random() < 0.6 } }
-    else if (dice < 0.05 && sol > 60) { const n = 1 + Math.floor(random() * 50); sol -= n; coins += n * 7; trade = { at: t.blockTime, ours: random() < 0.6 } }
+    if (dice < 0.03) { const n = 1 + Math.floor(random() * 50); sol += n; coins -= n * 7; trade = { at: t.blockTime, ...somebodys(n) } }
+    else if (dice < 0.05 && sol > 60) { const n = 1 + Math.floor(random() * 50); sol -= n; coins += n * 7; trade = { at: t.blockTime, ...somebodys(n) } }
     else if (dice < 0.07) sol += 1 // money with no coins, like fees
     else if (dice < 0.2) touched = false
     list.unshift({ ...t, moved: touched ? { before, after: { sol, coins }, trade } : { before: null, after: null, trade: null } })
@@ -92,7 +111,7 @@ test('the quick way finds the same trade as the slow way', async () => {
     const trades = list.map(t => t.moved.trade).filter(Boolean)
     const last = trades[0]?.at ?? null, lastOther = trades.find(t => !t.ours && t.at >= dayAgo)?.at ?? null
     const found = await lastTrades(list, async t => t.moved, dayAgo)
-    assert.deepEqual([found.last, found.lastOther], [last, lastOther], `history number ${seed}`)
+    assert.deepEqual([found.last, found.lastOther, found.byUs], [last, lastOther, trades[0]?.byUs], `history number ${seed}`)
     length += list.length
   }
   assert.ok(length > 40000, 'the histories are too short to prove anything')
