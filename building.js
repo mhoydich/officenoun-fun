@@ -3,9 +3,10 @@ import { sheet } from './js/paint.js'
 import { LOBBY, ROOF, SLAB, WIDE, basement, tower } from './js/plan.js'
 import { roof, shell, sign } from './js/tower.js'
 import { BOARD, OWLDESK, block, counter, earth, lobby, pavement, storage } from './js/street.js'
-import { beatAt, cell, change, dance, landing, level, lit, makeScene } from './js/scene.js'
+import { beatAt, cell, change, dance, landing, level, lit, makeScene, setOff } from './js/scene.js'
 import * as steps from './js/dance.js'
 import { makeSky } from './js/sky.js'
+import { makeAcross } from './js/across.js'
 import { makeCaption } from './js/caption.js'
 import { between, windowAt } from './js/finger.js'
 import { makeGuard } from './js/guard.js'
@@ -73,6 +74,7 @@ function lay() {
   root.classList.toggle('beside', !!view)
   bx = view === 'side' ? wide - WIDE - Math.ceil(parseFloat(getComputedStyle(words).marginRight) / p) : Math.floor((wide - WIDE) / 2)
   shift = Math.round((vw - wide * p) / 2)
+  root.style.setProperty('--mid', shift + (bx + WIDE / 2) * p + 'px')
   // The words get whatever they need, and the roof comes in under them on a whole dot.
   words.style.minHeight = ''
   if (!view) words.style.minHeight = Math.ceil(Math.max(words.offsetHeight + 12, innerHeight * 0.4) / p) * p + 'px'
@@ -115,12 +117,18 @@ function climb() {
   if (deep && performance.now() - passed > 700) caption.rest()
   scrolled = performance.now(); skyDue = 0; wake()
 }
+// From across the street it all looks smaller, so there's more of the ground to see.
+const across = makeAcross({ tower: $('tower'), where: () => ({ top: wings[0].top, kerb: (plans.up.ground + 9) * p }), off: setOff, back() { tops(); climb() } })
+function rise() {
+  const r = wings[0].canvas.getBoundingClientRect(), size = r.height / wings[0].canvas.offsetHeight
+  sky.climb((r.top / p + plans.up.ground * size - sky.horizon) / size); skyDue = 0
+}
 
 // ---------------------------------------------------------------- the lights
 
 const ears = makeEars($('sound'))
 const caption = makeCaption({ box: $('caption'), live: $('live'), button: $('open'), idle: () => guard.where(Date.now()) })
-let touched = false, held = null, party = false, passed = -1e9, waiting = null
+let touched = false, held = null, party = false, owed = false, truce = -1e9, passed = -1e9, waiting = null
 // On a phone, this far down the screen is as low as a floor can be without the words getting in front of it.
 const sill = () => $('foot').getBoundingClientRect().bottom - 102
 const base = row => row.wing.top + (row.y + row.tall) * p - scrollY
@@ -153,13 +161,17 @@ function pass(c, order = 0) {
   wake()
   return fresh
 }
-// Every light in the building.
+// Every light in the building. That's worth crossing the street for.
 function everything() {
   const words = { text: "that's every light in the building. the owl's on his way up." }
   if (still.matches) { caption.say(words); return }
+  // Anybody who's reading a file gets their show when they've put it back.
+  if (file.who) { owed = true; return }
   party = true
-  later(() => { root.classList.add('party'); dance(performance.now() + 60); ears.show(); wake() }, 420)
-  later(() => { root.classList.remove('party'); dance(0); party = false; caption.say(words); wake() }, 480 + SCORE.long * 1000)
+  later(() => { root.classList.add('party'); across.go(); dance(performance.now() + 60); ears.show(); wake() }, 420)
+  // The words come in while the last note's still ringing. Then they go, and there's nothing on the screen but the building.
+  later(() => { root.classList.remove('party'); caption.say(words); later(() => { if (across.over) root.classList.add('clean') }, 4400) }, 780 + 16 * SCORE.beat * 1000)
+  later(() => { dance(0); party = false; truce = performance.now() + 8000; wake() }, 480 + SCORE.long * 1000)
 }
 // Nobody's touched anything, so one comes on by itself. That's all the help there is.
 function nudge() {
@@ -197,6 +209,7 @@ for (const w of wings) {
     if (c && !(mouse && c.on)) pass(c)
   })
   w.el.addEventListener('pointermove', e => {
+    if (across.busy) return
     const mouse = e.pointerType === 'mouse', now = performance.now()
     let f = fingers.get(e.pointerId)
     if (!f) { if (!mouse) return; f = { mouse, at: spot(w, e), c: null, from: [e.clientX, e.clientY], t: now, far: true, seen: now }; fingers.set(e.pointerId, f) }
@@ -233,6 +246,7 @@ for (const w of wings) {
   w.el.addEventListener('click', e => {
     const finger = e.detail && performance.now() - handled < 700, c = finger ? tapped : byId.get(e.target.closest('button')?.dataset.id)
     tapped = null
+    if (across.busy) { across.come(); return }
     if (!c) return
     stand(c); if (finger || c.on) open(c); else pass(c)
   })
@@ -282,6 +296,7 @@ const file = makeFile({
     if (location.hash.length > 1) { if (history.state?.file) history.back(); else history.replaceState(null, '', location.pathname + location.search) }
     c?.button.focus({ preventScroll: true })
     if (c && from && c === from.c) scrollTo({ top: from.y, behavior: still.matches ? 'auto' : 'smooth' })
+    if (owed) { owed = false; later(() => { if (!party && !file.who && cells.every(q => q.on)) everything() }, 500) }
   },
 })
 function open(c) {
@@ -294,6 +309,7 @@ function hashed() { try { const id = decodeURIComponent(location.hash.slice(1));
 function route(now) {
   const c = hashed()
   if (!c) { file.shut(); return }
+  across.come(true)
   held = c; stand(c)
   if (c.on) caption.ask({ text: subtitle(c.person), who: c }); else pass(c)
   file.open(c.person)
@@ -321,12 +337,13 @@ const frames = [1, -1].map(dir => staff.owl.map(n => {
 }))
 const says = $('says')
 let owl = null, bubble = 0
-const seen = row => { const y = row.wing.top + row.y * p - scrollY; return y > -row.tall * p && y < innerHeight }
+const seen = row => { if (across.over) return row.wing === wings[0]; const y = row.wing.top + row.y * p - scrollY; return y > -row.tall * p && y < innerHeight }
 
 function rove(clock) {
   owl = guard.at(clock, still.matches)
-  if (party) return
   const got = guard.passed(clock, cells).filter(c => c.on && !c.real && c !== held)
+  // He'll let anybody have their show, and a good look at it.
+  if (party || performance.now() < truce) return
   for (const c of got) {
     put(c, false)
     if (got.length > 2 || !seen(c.row)) continue
@@ -342,12 +359,15 @@ function owlOn(row) {
     draw(g, left, top, light) { g.globalAlpha = 1; g.drawImage(dim, left + x, top + y); if (light > 0) { g.globalAlpha = Math.min(1, light); g.drawImage(bright, left + x, top + y); g.globalAlpha = 1 } },
   }
 }
-function speak(words, row) { says.textContent = words; row.wing.el.append(says); says.hidden = false; clearTimeout(bubble); bubble = later(() => { says.hidden = true }, 2600); follow() }
+// From across the street he looks smaller, but he doesn't talk any quieter.
+function speak(words, row) { says.textContent = words; (across.over ? document.body : row.wing.el).append(says); says.hidden = false; clearTimeout(bubble); bubble = later(() => { says.hidden = true }, 2600); follow() }
 function follow() {
   if (says.hidden) return
-  const row = rows.find(r => r.floor === owl.floor)
-  if (!row || (owl.kind !== 'walk' && owl.kind !== 'look')) { says.hidden = true; return }
-  const x = Math.min(root.clientWidth - says.offsetWidth - 6, Math.max(6, shift + (bx + owl.x + 16) * p - says.offsetWidth / 2)), y = (row.y + row.tall - 34) * p - says.offsetHeight
+  const row = rows.find(r => r.floor === owl.floor), far = says.parentElement === document.body
+  if (!row || far !== across.over || (far && row.wing !== wings[0]) || (owl.kind !== 'walk' && owl.kind !== 'look')) { says.hidden = true; return }
+  let x = shift + (bx + owl.x + 16) * p, y = (row.y + row.tall - 34) * p
+  if (far) [x, y] = across.seen(x, y)
+  x = Math.min(root.clientWidth - says.offsetWidth - 6, Math.max(6, x - says.offsetWidth / 2)); y -= says.offsetHeight
   says.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
 }
 
@@ -373,7 +393,7 @@ function eyes(c, now) {
 
 let raf = 0, nap = 0, skyDue = 0, deskKey = null, signKey = null, lampKey = null
 function wake() { if (!raf && !document.hidden) { clearTimeout(nap); raf = requestAnimationFrame(frame) } }
-const near = (wing, y, tall) => { const a = wing.top + y * p - scrollY; return a + tall * p > -12 && a < innerHeight + 12 }
+const near = (wing, y, tall) => { if (wing === wings[0] ? across.busy : across.over) return wing === wings[0]; const a = wing.top + y * p - scrollY; return a + tall * p > -12 && a < innerHeight + 12 }
 
 // Only the floors on the screen get looked at, and only the ones where something's changed get painted.
 function frame(now) {
@@ -401,6 +421,7 @@ function frame(now) {
   }
   fittings(now, beat)
   follow()
+  if (across.moving) { rise(); busy = true }
   if (now > skyDue) { skyDue = now + 90; sky.draw(clock, still.matches) }
   if (busy || now - gaze.at < 200) raf = requestAnimationFrame(frame)
   else { clearTimeout(nap); nap = later(wake, walking ? 34 : 90) }
@@ -462,12 +483,12 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) $('with').textCont
 $('board').open = false
 keepStill(still.matches); still.addEventListener?.('change', () => { keepStill(still.matches); wake() })
 rove(Date.now()); lay(); caption.idle(); setInterval(() => caption.idle(), 1000)
-addEventListener('scroll', climb, { passive: true })
-if ('ResizeObserver' in window) { const moved = new ResizeObserver(() => { tops(); climb() }); moved.observe($('words')); moved.observe($('lobby')) }
+addEventListener('scroll', () => { if (!across.moved()) climb() }, { passive: true })
+if ('ResizeObserver' in window) { const moved = new ResizeObserver(() => { if (across.busy) return; tops(); climb() }); moved.observe($('words')); moved.observe($('lobby')) }
 // A phone's address bar comes and goes. That isn't a new size.
 const measure = () => `${root.clientWidth} ${layout()} ${big ? innerHeight : ''}`
 let last = measure()
-addEventListener('resize', () => { if (measure() !== last) { lay(); last = measure() } })
+addEventListener('resize', () => { if (measure() !== last) { across.come(true); lay(); last = measure() } else across.settle() })
 document.fonts?.ready.then(() => { lay(); caption.fit(); if (held) bring(held, true) })
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; wake(); if (Date.now() - asked > HALF_HOUR) count() })
 setInterval(count, HALF_HOUR)

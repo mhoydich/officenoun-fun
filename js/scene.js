@@ -25,8 +25,15 @@ let began = 0
 export const dance = at => { began = at }
 export const beatAt = now => began ? (now - began) / 1000 / SCORE.beat : -1
 
+// The lights are down while the whole building's moving, because bright floors going past are as good as flashing,
+// and some people can't look at flashing. This is when it set off.
+let off = -1e9
+export const setOff = at => { off = at }
+const down = t => t < 0 || t > 1080 ? 1 : t < 170 ? 1 - 0.73 * t / 170 : 0.27 + 0.73 * clamp((t - 830) / 250)
+
 // However bright a window is right now.
-export function level(c, now) {
+export const level = (c, now) => glow(c, now) * down(now - off)
+function glow(c, now) {
   if (began && c.on) return bright(beatAt(now), c.row.index, c.place, (c.x + c.w / 2) / WIDE)
   if (!c.on) return fall(c.room.kind, now - c.off) * (now - c.off < 400 ? 1 : 0)
   let b = rise(c.room.kind, now - c.since, c.own)
