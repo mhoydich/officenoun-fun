@@ -116,6 +116,9 @@ test('the glasses are where the page expects, in the colours the list says', () 
       if (p) assert.ok(p === face[y][x] && y >= 11 && y <= 16 && x >= 7 && x <= 22, `${c.id} at ${x}, ${y}`)
     }))
     assert.deepEqual([only[11][10], only[11][17], only[16][15], only[16][22]], [rims[0], rims[1], rims[0], rims[1]], c.id)
+    // The page paints black frames lighter in the dark, and only has the list to know them by.
+    const frame = only.flatMap((row, y) => row.filter((p, x) => p && !(y > 11 && y < 16 && x > 10 && (x - 11) % 7 < 4)))
+    assert.equal(frame.includes('#000000'), c.rim === '#000000', c.id)
     // Two columns of white and two of black, unless the list says otherwise. When it says null the
     // lenses are something else altogether and the page leaves them alone.
     if (c.eyes === null) continue

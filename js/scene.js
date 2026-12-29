@@ -82,7 +82,7 @@ export function makeScene(canvas, rows, bx, shell) {
   shell(b)
   // In the dark there's nothing to see of anybody but their glasses.
   for (const row of rows) for (const c of row.list) {
-    b.drawImage(unlit(c.eyes), bx + c.x + c.room.nx, row.y + c.room.ny)
+    b.drawImage(unlit(c), bx + c.x + c.room.nx, row.y + c.room.ny)
     if (c.room.special?.dark) { b.save(); b.translate(bx + c.x, row.y); c.room.special.dark(b); b.restore() }
   }
   g.drawImage(base, 0, 0)
@@ -169,16 +169,14 @@ export function makeScene(canvas, rows, bx, shell) {
 
 // Where everybody's two lenses are, and what a pair of glasses looks like with the light off.
 const LENS = [[0, 11], [1, 18]]
-function unlit(glasses) {
-  const [c, g] = sheet(32, 32); g.drawImage(glasses, 0, 0)
-  const im = g.getImageData(0, 0, 32, 32), d = im.data
-  for (let i = 0; i < d.length; i += 4) {
-    const x = i / 4 % 32, y = i >> 7, glass = y > 11 && y < 16 && LENS.some(([, from]) => x >= from && x < from + 4)
-    const black = !glass && d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 40
-    if (black) [d[i], d[i + 1], d[i + 2]] = COLD
-    d[i + 3] *= black ? 0.78 : 0.5
+function unlit({ eyes, person }) {
+  const [c, g] = sheet(32, 32), black = person.rim === '#000000'
+  g.globalAlpha = black ? 1 : 0.5; g.drawImage(eyes, 0, 0)
+  if (black) {
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = css(COLD, 0.78); g.fillRect(0, 0, 32, 32)
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.5
+    for (const [, x] of LENS) { g.clearRect(x, 12, 4, 4); g.drawImage(eyes, x, 12, 4, 4, x, 12, 4, 4) }
   }
-  g.putImageData(im, 0, 0)
   return c
 }
 

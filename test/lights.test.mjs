@@ -2,7 +2,7 @@
 
 import test, { mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { makeCaption } from '../js/caption.js'
 import { heap } from '../js/faces.js'
 import { COOL, fall, keepStill, rise, steady } from '../js/lights.js'
@@ -165,4 +165,9 @@ test('the sky is only painted when something in it has moved', () => {
   let most = 0
   for (let ms = 64000; ms < 97000; ms += 100) most = Math.max(most, painted(ms))
   assert.ok(most > 0 && most < 600, `${most} dots for a plane`)
+})
+
+test('nothing reads a picture back, because careful browsers hand over noise instead', () => {
+  const here = new URL('../', import.meta.url), files = ['building.js', ...readdirSync(new URL('js/', here)).map(f => 'js/' + f)]
+  for (const f of files) assert.doesNotMatch(readFileSync(new URL(f, here), 'utf8'), /getImageData|toDataURL|toBlob/, f)
 })
