@@ -59,27 +59,33 @@ door.append(make('span', { textContent: INSIDE })); cellar.el.append(door); wing
 // ---------------------------------------------------------------- where everything goes
 
 const sky = makeSky($('far'), $('near')), letters = sign()
-let p = 2, bx = 0, shift = 0, big = false, roofAt = null, scrolled = -1e9
+let p = 2, bx = 0, shift = 0, view = '', big = false, roofAt = null, scrolled = -1e9
+// The words go on top on a phone, and beside the building wherever there's room. On a wide screen there's sky on both sides.
+const layout = () => matchMedia('(min-width: 1100px) and (min-aspect-ratio: 1/1)').matches ? 'big' : matchMedia('(min-width: 560px) and (min-aspect-ratio: 13/10)').matches ? 'side' : ''
 const place = (el, x, y, w, h) => Object.assign(el.style, { left: x * p + 'px', top: y * p + 'px', width: w * p + 'px', height: h * p + 'px' })
 const size = (c, more) => Object.assign(c.style, { width: c.width * p + 'px', height: c.height * p + 'px', marginLeft: shift + 'px', ...more })
 
 function lay() {
   p = parseFloat(getComputedStyle(root).getPropertyValue('--p')) || 2
   const vw = root.clientWidth, words = $('words'), wide = Math.ceil(vw / p)
-  big = matchMedia('(min-width: 1100px) and (min-aspect-ratio: 1/1)').matches
-  bx = Math.floor((wide - WIDE) / 2); shift = Math.round((vw - wide * p) / 2)
-  root.classList.toggle('big', big)
+  view = layout(); big = view === 'big'
+  for (const v of ['big', 'side']) root.classList.toggle(v, v === view)
+  root.classList.toggle('beside', !!view)
+  bx = view === 'side' ? wide - WIDE - Math.ceil(parseFloat(getComputedStyle(words).marginRight) / p) : Math.floor((wide - WIDE) / 2)
+  shift = Math.round((vw - wide * p) / 2)
   // The words get whatever they need, and the roof comes in under them on a whole dot.
   words.style.minHeight = ''
-  if (!big) words.style.minHeight = Math.ceil(Math.max(words.offsetHeight + 12, innerHeight * 0.4) / p) * p + 'px'
+  if (!view) words.style.minHeight = Math.ceil(Math.max(words.offsetHeight + 12, innerHeight * 0.4) / p) * p + 'px'
   for (const w of wings) { w.canvas.width = wide; w.canvas.height = w.plan.tall; size(w.canvas) }
   tops()
 
   const roofline = Math.round(wings[0].top / p) + ROOF - SLAB - 3
-  const tall = Math.ceil(Math.max(innerHeight, vw < 600 ? innerHeight * 1.3 : 0) / p) + 1, horizon = big ? Math.round(tall * 0.62) : roofline - 4
+  const tall = Math.ceil(Math.max(innerHeight, vw < 600 ? innerHeight * 1.3 : 0) / p) + 1, foot = (words.getBoundingClientRect().bottom + scrollY) / p
+  // The town keeps its lights out of the words.
+  const horizon = view ? Math.round(Math.max(tall * 0.62, foot + 14)) : roofline - 4
   const keep = [...words.children].map(el => { const r = el.getBoundingClientRect(); return [r.left / p, (r.top + scrollY) / p, r.right / p, (r.bottom + scrollY) / p] })
   const corner = Math.round(32 / p)
-  sky.lay({ width: wide, height: tall, horizon, tall: big ? horizon : roofline, big, keep, moonAt: big ? [Math.round(bx + WIDE + (wide - bx - WIDE) * 0.52), Math.round(horizon * 0.3)] : [corner + 5, corner + 3] })
+  sky.lay({ width: wide, clear: Math.floor(vw / p), height: tall, horizon, tall: view ? horizon : roofline, big: !!view, keep, glide: view === 'side' ? 0.04 : big ? 0.17 : 0.2, moonAt: big ? [Math.round(bx + WIDE + (wide - bx - WIDE) * 0.52), Math.round(horizon * 0.3)] : [corner + 5, corner + 3] })
   size($('far')); size($('near'))
 
   wings[0].scene = makeScene(wings[0].canvas, wings[0].rows, bx, g => {
@@ -104,7 +110,9 @@ function climb() {
   const names = $('board').lastElementChild.getBoundingClientRect()
   sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon)
   root.classList.toggle('away', scrollY > 40)
-  root.classList.toggle('deep', wings[1].top + plans.down.tall * p - scrollY < innerHeight * 0.8 || (names.top < innerHeight - 60 && names.bottom > innerHeight - 20))
+  const deep = wings[1].top + plans.down.tall * p - scrollY < innerHeight * 0.8 || (names.top < innerHeight - 60 && names.bottom > innerHeight - 20)
+  root.classList.toggle('deep', deep)
+  if (deep && performance.now() - passed > 700) caption.rest()
   scrolled = performance.now(); skyDue = 0; wake()
 }
 
@@ -112,7 +120,7 @@ function climb() {
 
 const ears = makeEars($('sound'))
 const caption = makeCaption({ box: $('caption'), live: $('live'), button: $('open'), idle: () => guard.where(Date.now()) })
-let touched = false, held = null, party = false
+let touched = false, held = null, party = false, passed = -1e9
 
 function put(c, on, now = performance.now(), wait = 0) {
   if (c.on === on) return false
@@ -124,7 +132,7 @@ function put(c, on, now = performance.now(), wait = 0) {
 // A finger's gone past somebody. order is how many it's gone past since the last time we looked.
 function pass(c, order = 0) {
   const now = performance.now(), wait = order * 14, fresh = put(c, true, now, wait)
-  touched = true
+  touched = true; passed = now
   if (fresh) {
     ears.light(c, true, wait); ears.note(c, false, wait); ears.coins(c, landing, wait)
     if (navigator.vibrate && navigator.userActivation?.hasBeenActive && !still.matches) navigator.vibrate(4)
@@ -269,7 +277,7 @@ function route(now) {
 }
 // Keeps whoever it is in sight, over the top of the paper or beside it.
 function bring(c, now) {
-  const { wing, y, tall } = c.row, top = big ? wing.top + (y + tall / 2) * p - innerHeight / 2 : wing.top + (y - SLAB - 2) * p
+  const { wing, y, tall } = c.row, top = view ? wing.top + (y + tall / 2) * p - innerHeight / 2 : wing.top + (y - SLAB - 2) * p
   scrollTo({ top: Math.max(0, top), behavior: now || still.matches ? 'instant' : 'smooth' })
 }
 addEventListener('popstate', route); addEventListener('hashchange', route)
@@ -433,7 +441,7 @@ rove(Date.now()); lay(); caption.idle(); setInterval(() => caption.idle(), 1000)
 addEventListener('scroll', climb, { passive: true })
 if ('ResizeObserver' in window) { const moved = new ResizeObserver(() => { tops(); climb() }); moved.observe($('words')); moved.observe($('lobby')) }
 // A phone's address bar comes and goes. That isn't a new size.
-const measure = () => `${root.clientWidth} ${big ? innerHeight : ''}`
+const measure = () => `${root.clientWidth} ${layout()} ${big ? innerHeight : ''}`
 let last = measure()
 addEventListener('resize', () => { if (measure() !== last) { lay(); last = measure() } })
 document.fonts?.ready.then(() => { lay(); if (held) bring(held, true) })

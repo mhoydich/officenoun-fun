@@ -29,6 +29,8 @@ export function makeCaption({ box, live, button, idle }) {
     },
     // Something worth saying straight away.
     say(line) { clearTimeout(timer); show(line) },
+    // Somebody's gone off to read something else.
+    rest() { if (want || (shown && !shown.quiet)) { clearTimeout(timer); clearTimeout(away); show({ text: idle(), quiet: true }) } },
     // Only heard when there's nothing better on.
     idle() { if ((!shown || shown.quiet) && !want) show({ text: idle(), quiet: true }) },
     get who() { return shown && shown.who },

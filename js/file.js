@@ -99,9 +99,9 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     for (const c of dialog.querySelectorAll('canvas[data-cents]')) { layDown(c, +c.dataset.cents, Math.floor(c.parentElement.clientWidth / p) - 1); c.style.width = c.width * p + 'px' }
     const clip = dialog.querySelector('.clip'); if (clip) clip.style.width = clip.width * p + 'px'
   }
-  const wide = () => document.documentElement.classList.contains('big')
+  const wide = () => document.documentElement.classList.contains('beside'), side = () => document.documentElement.classList.contains('side')
   function slide(from, to, ms, ease) { return dialog.animate([{ transform: from }, { transform: to }], { duration: ms, easing: ease, fill: 'both' }) }
-  const off = () => wide() ? 'translateX(105%)' : 'translateY(105%)'
+  const off = () => side() ? 'translateX(-105%)' : wide() ? 'translateX(105%)' : 'translateY(105%)'
   let moving = null
 
   function open(p) {

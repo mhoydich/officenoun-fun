@@ -41,13 +41,15 @@ const CAB = ['..t..', '.ttt.', 'ggggg', 'ggggg', '.ttt.', '..t..', '.ttt.', '..t
 const PLANE = ['..........tt', '.........tt.', '.fffffffffff', 'nfofofofoff.', '....wwww....', '......www...']
 
 export function makeSky(far, near) {
-  let W = 0, H = 0, hy = 0, wide = false, back = null, scape = null, lamps = [], stars = [], high = 700, moonX = 0, moonY = 0, flown = null
+  let W = 0, H = 0, hy = 0, wide = false, back = null, scape = null, lamps = [], stars = [], high = 700, moonX = 0, moonY = 0, slope = 0.2
   const g = far.getContext('2d'), n = near.getContext('2d')
 
-  // where: the horizon, in dots from the top. keep: boxes of words that stars stay out of.
-  function lay({ width, height, horizon, tall, moonAt, big, keep }) {
+  // horizon and tall are in dots from the top. keep is boxes of words that stars stay out of. clear is as wide as the page can be without it sliding about.
+  // glide is how steeply they come in to land.
+  function lay({ width, clear, height, horizon, tall, moonAt, big, keep, glide }) {
+    slope = glide
     W = far.width = width; H = far.height = height; hy = horizon; wide = big
-    near.width = width; near.height = tall; [moonX, moonY] = moonAt
+    near.width = clear; near.height = tall; [moonX, moonY] = moonAt
     back = dots(W, Math.max(1, hy), (x, y) => { const c = air((hy - y) / hy, x / W), j = (BAYER[(y & 3) * 4 + (x & 3)] / 15 - 0.5) * 2.4; return c.map(v => v + j) })
     skyline()
     const roll = dice(8), many = big ? 46 : 26
@@ -138,7 +140,7 @@ export function makeSky(far, near) {
     const t = now % EVERY, take = wide ? 47000 : 33000
     if (t > take) return null
     const end = Math.round(W * (wide ? 0.27 : 0.33)), start = W + 14, k = t / take, x = Math.round(start + (end - start - 40) * k), drop = Math.max(0, x - end)
-    return { x, y: Math.round(hy - 5 - drop * (wide ? 0.17 : 0.2)), t }
+    return { x, y: Math.round(hy - 5 - drop * slope), t }
   }
 
   function draw(now, still) {
@@ -152,7 +154,6 @@ export function makeSky(far, near) {
       if (red) { g.fillStyle = '#ff4a36'; g.fillRect(p.x + 6, p.y + 1, 1, 1) }
       if (strobe) { g.fillStyle = '#ffffff'; g.fillRect(p.x + 11, p.y - 1, 1, 1) }
     }
-    flown = p && p.x + '.' + p.t
   }
   return { lay, draw, heavens, plane, climb: h => { high = Math.max(6, h) }, get horizon() { return hy } }
 }

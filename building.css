@@ -11,6 +11,8 @@
 }
 @media (min-width: 600px) and (min-height: 620px) { :root { --p: 3px; } }
 @media (min-width: 1500px) and (min-height: 960px) { :root { --p: 4px; } }
+/* The smallest phones, where one and a half is still a whole number of whatever the screen's made of. */
+@media (max-width: 345px), (max-height: 345px) and (orientation: landscape) { :root { --p: 1.5px; } }
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
@@ -36,7 +38,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #far { position: fixed; left: 0; top: 0; z-index: -2; }
 #near { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; }
 #words { padding: 64px 22px 0; max-width: 480px; margin: 0 auto; }
-h1 { font-size: clamp(27px, 7.9vw, 42px); line-height: 1.08; letter-spacing: -.015em; }
+h1 { font-size: clamp(23px, 7.9vw, 42px); line-height: 1.08; letter-spacing: -.015em; }
 h1 span { display: block; }
 #words p { font-size: 17px; line-height: 1.32; margin-top: 10px; text-wrap: pretty; }
 #words .plain { font-size: 14px; line-height: 1.36; color: var(--soft); margin-top: 8px; }
@@ -106,6 +108,8 @@ h1 span { display: block; }
 .paper { position: relative; }
 .back { position: absolute; right: 10px; top: 8px; padding: 12px; font-size: 16px; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
 .top { display: flex; gap: 16px; align-items: flex-end; }
+/* However long the name is, it stays clear of the way out. */
+.top > div { padding-top: 44px; min-width: 0; }
 .shot { position: relative; flex: none; width: 156px; height: 156px; background: #ddd2b4; }
 .shot > :first-child { width: 100%; height: 100%; object-fit: contain; display: block; }
 .clip { position: absolute; left: 14px; top: -22px; }
@@ -140,15 +144,31 @@ dd p.red { margin-top: 8px; }
   .felt h3 { margin-top: 0; padding-top: 22px; }
 }
 
-/* ---- a wide screen ---- */
-.big #near { position: fixed; }
-.big #words { position: absolute; left: 0; top: 0; z-index: 1; width: calc(50vw - var(--p) * 92 - 24px); max-width: none; padding: 9vh 0 0 clamp(28px, 4vw, 90px); margin: 0; }
+/* ---- the words beside the building ---- */
+.beside #near { position: fixed; }
+.beside #words { position: absolute; left: 0; top: 0; z-index: 1; max-width: none; margin: 0; }
+.beside main { padding-top: calc(var(--p) * 26); }
+.beside #file { height: 100vh; height: 100dvh; margin: 0; }
+
+/* A phone on its side, or a small window. The building's over on the right. */
+.side { --room: calc(100vw - var(--p) * 184 - 16px - env(safe-area-inset-right, 0px)); }
+.side #words { width: calc(var(--room) - 20px); margin-right: calc(16px + env(safe-area-inset-right, 0px)); padding: calc(var(--p) * 14 + 33px) 0 0 max(22px, env(safe-area-inset-left, 0px)); }
+.side h1 { font-size: clamp(21px, 3.35vw, 40px); }
+.side #words p { font-size: clamp(14px, 1.8vw, 19px); }
+.side #words .plain { font-size: clamp(13px, 1.5vw, 16px); }
+.side #foot { right: auto; width: var(--room); text-align: left; padding-left: max(13px, env(safe-area-inset-left, 0px)); }
+.side #caption { font-size: 17px; margin: 0; }
+.side #file { inset: 0 auto 0 0; width: calc(var(--room) - 8px); min-width: 330px; max-width: 480px; }
+.side .shot { width: 124px; height: 124px; }
+.side .paper { padding-left: max(22px, env(safe-area-inset-left, 0px)); }
+
+/* A wide screen, with sky on both sides. */
+.big #words { width: calc(50vw - var(--p) * 92 - 24px); padding: 9vh 0 0 clamp(28px, 4vw, 90px); }
 .big h1 { font-size: clamp(34px, 3.3vw, 64px); text-wrap: balance; }
 .big #words p { font-size: clamp(18px, 1.45vw, 26px); }
 .big #words .plain { font-size: clamp(15px, 1.05vw, 19px); }
-.big main { padding-top: calc(var(--p) * 26); }
 .big #caption { font-size: 21px; }
 .big #caption.quiet { font-size: 17px; }
-.big #file { inset: 0 0 0 auto; height: 100vh; height: 100dvh; width: min(480px, calc(50vw - var(--p) * 92 - 8px)); min-width: 400px; margin: 0; }
+.big #file { inset: 0 0 0 auto; width: min(480px, calc(50vw - var(--p) * 92 - 8px)); min-width: 400px; }
 
 @media (forced-colors: active) { #caption > *, #says, .door span { border: 1px solid; } }
