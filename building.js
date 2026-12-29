@@ -9,13 +9,13 @@ import { makeSky } from './js/sky.js'
 import { makeCaption } from './js/caption.js'
 import { between, windowAt } from './js/finger.js'
 import { makeGuard } from './js/guard.js'
-import { centsOf } from './js/money.js'
+import { centsOf, together } from './js/money.js'
 import { keepStill, swing } from './js/lights.js'
 import { SCORE, ready } from './js/sound.js'
 import { makeEars } from './js/ears.js'
 import { makeFile } from './js/file.js'
 import { makeTin } from './js/tin.js'
-import { cash, floorName, inWords, readAt, spoken, subtitle } from './js/words.js'
+import { cash, counted, floorName, inWords, spoken, subtitle } from './js/words.js'
 
 const DAY = 86400000, HALF_HOUR = 1800000
 const $ = id => document.getElementById(id), root = document.documentElement, later = setTimeout
@@ -429,13 +429,13 @@ async function count() {
 // Every curve put together, in cash. The one with a pool isn't in here. It has a line of its own.
 function layTin() {
   const curves = staff.staff.filter(s => s.kind === 'curve'), got = curves.map(s => money?.coins?.[s.id]).filter(Boolean), priced = got.length && money.solUsd > 0
-  const cents = priced ? centsOf(got.reduce((sum, v) => sum + v.sol, 0), money.solUsd) : 0, lines = []
+  const cents = priced ? together(got.map(v => v.sol), money.solUsd) : 0, lines = []
   tin.lay(cents, wings[0].canvas.width); size($('tin'))
   if (priced) {
     const all = make('span', { className: 'whole', textContent: got.length === curves.length ? `all ${inWords(got.length)}` : `the ${inWords(got.length)}` })
     lines.push([`${cash(cents)}. that's everything in `, all, got.length === curves.length ? ', put together.' : ' we could read, put together.'])
     for (const s of staff.staff) if (s.kind === 'pool' && money.coins[s.id]) lines.push(`${s.name}'s pool has ${cash(centsOf(money.coins[s.id].sol, money.solUsd))} in it. that isn't in the tin. it's on the desk in the corner office.`)
-    lines.push(`counted at ${readAt(Date.parse(money.read))}.`)
+    lines.push(counted(Object.values(money.coins).map(v => Date.parse(v.read)), Date.parse(money.solUsdRead)))
   } else lines.push("we couldn't count it just now. we'll look again in a bit.")
   $('tin-says').replaceChildren(...lines.map(words => { const p = make('p'); p.append(...[words].flat()); return p }))
 }

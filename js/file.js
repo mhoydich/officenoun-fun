@@ -2,10 +2,10 @@
 import { sheet as blank, stamp } from './paint.js'
 import { layDown } from './faces.js'
 import { centsOf } from './money.js'
-import { born, cash, day, floorName, many, readAt, share, sol, spoken } from './words.js'
+import { born, cash, day, floorName, many, promise, read, sending, share, sol, spoken, wentOut } from './words.js'
 
 // The one coin that's left pump.fun's curve, and when.
-const LEFT = { OFFICENOUN: '2026-12-21T04:51:00Z' }
+const LEFT = { OFFICENOUN: '2026-12-21T04:51:24Z' }
 const SAME = { OFFICENOUN: 'other coins use the same name. ours is the one at this address, all of it.' }
 
 function el(tag, more = {}, ...inside) {
@@ -36,11 +36,11 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     if (p.kind === 'old') return [el('p', {}, 'none. it never had a market of its own.')]
     if (!v || !(now.solUsd > 0)) return [el('p', {}, "we couldn't read it. we'll look again in a bit.")]
     const cents = centsOf(v.sol, now.solUsd), pool = p.kind === 'pool'
-    const says = v.sol <= 0 ? 'nothing. nobody\'s put any money in it.' : cents < 1 ? "less than a cent. that's all the money really in it."
+    const says = v.sol <= 0 ? "nothing. there's no money in it." : cents < 1 ? "less than a cent. that's all the money really in it."
       : `${cash(cents)}. ${pool ? "that's the sol in its pool, and it's all the money really in it." : "that's all the money really in it."}`
     const canvas = el('canvas', { role: 'img', 'aria-label': cents ? `${cash(cents)}, laid out in notes and coins` : 'nothing' })
     canvas.dataset.cents = cents
-    return [el('p', {}, says), cents > 0 && canvas, el('p', { class: 'read' }, `${v.sol > 0 ? sol(v.sol) + ', ' : ''}read at ${readAt(Date.parse(v.read || now.read))}.`)]
+    return [el('p', {}, says), cents > 0 && canvas, el('p', { class: 'read' }, `${v.sol > 0 ? sol(v.sol) + ', ' : ''}${read(Date.parse(v.read || now.read), Date.parse(now.solUsdRead))}`)]
   }
   function whose(p) {
     if (p.kind === 'old') return null
@@ -65,10 +65,9 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     send.addEventListener('click', async () => {
       const url = new URL('#' + encodeURIComponent(p.id), location.href).href
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-        try { await navigator.share({ title: `${spoken(p)}, office noun`, text: p.line, url }); status.textContent = 'sent from your phone.' } catch (e) { if (e.name !== 'AbortError') status.textContent = await toClipboard(url) ? 'the link\'s copied. paste it to somebody.' : url }
+        try { await navigator.share(sending(p, url)); status.textContent = 'sent from your phone.' } catch (e) { if (e.name !== 'AbortError') status.textContent = await toClipboard(url) ? 'the link\'s copied. paste it to somebody.' : url }
       } else status.textContent = await toClipboard(url) ? "the link's copied. paste it to somebody." : url
     })
-    const chain = p.chainLink.replace(/\/tokens\/0$/, '') // on Tezos, the page about the whole contract
     const step = (word, q) => { if (!q) return null; const b = el('button', { type: 'button', class: 'link' }, `${word}: `, el('span', q.lang ? { lang: q.lang } : {}, q.name)); b.addEventListener('click', () => go(q.id)); return b }
     const back = el('button', { type: 'button', class: 'back' }, 'put it back')
     back.addEventListener('click', shut)
@@ -85,12 +84,12 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
         typed('petty cash', ...petty(p)),
         whose(p) && typed('belongs to', whose(p)),
         p.kind === 'old' && typed('made so far', many(p.made)),
-        p.kind === 'old' && p.out != null && typed('left the office', p.out ? `${many(p.out)} of them.` : 'none of them.'),
+        p.kind === 'old' && p.out != null && typed('left the office', wentOut(p)),
         v?.last && typed('last in', day(Date.parse(v.last))),
         p.note && typed('note', el('span', { class: 'red' }, p.note + '.')),
         typed('address', address, SAME[p.id] && el('p', { class: 'red' }, SAME[p.id]), copy)),
-      el('p', { class: 'promise' }, 'we made this coin, we hold some, and it promises nothing.'),
-      el('p', { class: 'ways' }, p.pump && el('a', { href: p.pump, target: '_blank', rel: 'noopener noreferrer' }, 'its page on pump.fun'), el('a', { href: chain, target: '_blank', rel: 'noopener noreferrer' }, 'see it on the chain')),
+      el('p', { class: 'promise' }, promise(p)),
+      el('p', { class: 'ways' }, p.pump && el('a', { href: p.pump, target: '_blank', rel: 'noopener noreferrer' }, 'its page on pump.fun'), el('a', { href: p.chainLink, target: '_blank', rel: 'noopener noreferrer' }, 'see it on the chain')),
       el('p', { class: 'ways' }, step('before', before), step('after', after)),
       el('p', { class: 'ways' }, send, status))
   }

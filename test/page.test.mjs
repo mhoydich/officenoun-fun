@@ -1,0 +1,51 @@
+// What the page says about a coin, and how it counts.
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { centsOf, change, together } from '../js/money.js'
+import { counted, promise, read, readAt, sending, wentOut } from '../js/words.js'
+
+const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
+const { staff } = json('../data/staff.json'), now = json('../data/now.json')
+const find = id => staff.find(c => c.id === id)
+const at = Date.parse('2026-12-29T09:20:00Z'), before = Date.parse('2026-12-26T05:50:00Z')
+
+test('the tin has exactly what the desks add up to', () => {
+  const desks = staff.filter(c => c.kind === 'curve').map(c => now.coins[c.id].sol)
+  const pieces = desks.flatMap(sol => change(centsOf(sol, now.solUsd)))
+  assert.equal(desks.length, 62)
+  assert.equal(together(desks, now.solUsd), pieces.reduce((sum, p) => sum + p.v * p.n, 0))
+  // Three desks with 0.4 of a cent have nothing on them, so there's nothing in the tin either.
+  assert.equal(together([0.004, 0.004, 0.004], 1), 0)
+})
+
+test('a file never says we hold some of a coin that has all left', () => {
+  for (const c of staff) {
+    const none = c.kind === 'old' && c.out === c.made
+    assert.equal(promise(c), `we made this coin, ${none ? "we don't hold any" : 'we hold some'}, and it promises nothing.`, c.id)
+    if (c.kind === 'old') assert.equal(wentOut(c) === 'none of them.', c.out === 0, c.id)
+  }
+  assert.equal(wentOut(find('CALI')), 'all 10,000 of them.')
+  assert.equal(wentOut(find('HAMBURGER')), '203 of them.')
+})
+
+test('a window that is sent to somebody says where the coin is not offered', () => {
+  for (const c of staff) {
+    const { title, text, url } = sending(c, 'https://officenoun.fun/#' + encodeURIComponent(c.id))
+    assert.ok(title && text.includes(c.line) && url.startsWith('https://officenoun.fun/#'), c.id)
+    if (c.note) assert.ok(text.endsWith(`${c.note}.`), c.id)
+  }
+  assert.equal(staff.filter(c => c.note).length, 5)
+})
+
+test('an old price of SOL is not passed off as a new one', () => {
+  assert.equal(read(at, at - 60000), `read at ${readAt(at)}.`)
+  assert.equal(read(at, before), `read at ${readAt(at)}. the price of sol is from ${readAt(before)}.`)
+})
+
+test('the tin owns up when some of it was counted long before the rest', () => {
+  assert.equal(counted([at, at - 9000], at), `counted at ${readAt(at)}.`)
+  assert.equal(counted([at, before], at), `counted at ${readAt(at)}. some of it hasn't been counted since ${readAt(before)}.`)
+  assert.equal(counted([at, at], before), `counted at ${readAt(at)}. the price of sol is from ${readAt(before)}.`)
+})

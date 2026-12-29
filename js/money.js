@@ -10,6 +10,8 @@ export function change(cents) {
   return PIECES.map(v => { const n = Math.floor(left / v); left -= n * v; return { v, n } }).filter(p => p.n)
 }
 export const centsOf = (sol, usd) => Math.round(sol * usd * 100)
+// What's on several desks, put together. Every desk's is already a whole number of cents, so the tin has exactly what they add up to.
+export const together = (sols, usd) => sols.reduce((sum, sol) => sum + centsOf(sol, usd), 0)
 export function say(cents) {
   if (cents < 100) return cents === 1 ? '1 cent' : `${cents} cents`
   return '$' + Math.floor(cents / 100).toLocaleString('en-US') + '.' + String(cents % 100).padStart(2, '0')

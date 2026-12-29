@@ -32,3 +32,19 @@ export function subtitle(who) {
   const bare = who.line.toLowerCase().replace(/^(a|an|the) /, ''), name = who.name.toLowerCase()
   return (bare.startsWith(name) ? '' : stop(who.name) + ' ') + who.line + (who.note ? ' ' + stop(who.note) : '')
 }
+// What goes along when somebody sends a window to somebody. It says all that the caption says.
+export const sending = (who, url) => ({ title: `${spoken(who)}, office noun`, text: subtitle(who), url })
+
+// How many of an old one have left the office. One of them left whole, on the day it was made.
+const allGone = who => who.out >= who.made
+export const wentOut = who => !who.out ? 'none of them.' : `${allGone(who) ? 'all ' : ''}${many(who.out)} of them.`
+export const promise = who => `we made this coin, ${allGone(who) ? "we don't hold any" : 'we hold some'}, and it promises nothing.`
+
+// When the money was read. The price of sol is read on its own, so when that's from another time, we say so.
+const HOUR = 3600000
+const priceFrom = (at, priced) => Math.abs(at - priced) > HOUR ? ` the price of sol is from ${readAt(priced)}.` : ''
+export const read = (at, priced) => `read at ${readAt(at)}.${priceFrom(at, priced)}`
+export function counted(times, priced) {
+  const first = Math.min(...times), last = Math.max(...times)
+  return `counted at ${readAt(last)}.${last - first > HOUR ? ` some of it hasn't been counted since ${readAt(first)}.` : ''}${priceFrom(last, priced)}`
+}
