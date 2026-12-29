@@ -154,6 +154,7 @@ export function whatsInIt(place, got) {
     const b = open(got[place.curve], PROGRAM.meteora, 'VirtualPool')
     if (key(b, 136) !== place.mint) throw new Error('that curve is for another coin')
     lamports = u64(b, 240)
+    if (lamports > holds(got[place.solVault], PROGRAM.token, SOL)) throw new Error("the curve doesn't have as much as it says")
   } else {
     // A pool keeps fees that are waiting to be collected in the same place as its own SOL, so they come off.
     const b = open(got[place.curve], PROGRAM.pumpswap, 'Pool')

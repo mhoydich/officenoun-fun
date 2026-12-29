@@ -154,17 +154,19 @@ ${Object.entries(now.coins).map(([id, v]) => `    ${JSON.stringify(id)}: ${JSON.
 }
 `
 
-async function main(args) {
-  const root = new URL('../', import.meta.url), path = fileURLToPath(new URL('data/now.json', root)), dry = args.includes('--dry')
+// The tests give it another folder and pretend readers. Nobody else needs to.
+export async function main(args, { root = new URL('../', import.meta.url), begun = Date.now(), clock = begun,
+  readers = READERS.map(r => reader(r, { stop: begun + 45000 })), say = console.log } = {}) {
+  const path = fileURLToPath(new URL('data/now.json', root)), dry = args.includes('--dry')
   const staff = JSON.parse(readFileSync(new URL('data/staff.json', root), 'utf8'))
   const open = file => {
     try {
       const now = JSON.parse(readFileSync(file, 'utf8'))
       for (const id in now.coins) if (!staff.staff.some(c => c.id === id)) delete now.coins[id] // somebody who has left
-      const wrong = problemsWith(now, staff, { missing: true })
+      const wrong = problemsWith(now, staff, { missing: true, clock })
       if (wrong.length) throw new Error(wrong[0])
       return now
-    } catch (e) { console.log(`not using ${file}: ${e.message}`); return null }
+    } catch (e) { say(`not using ${file}: ${e.message}`); return null }
   }
   const save = now => { if (!dry) { writeFileSync(path + '.new', written(now)); renameSync(path + '.new', path) } }
 
@@ -172,11 +174,10 @@ async function main(args) {
   const ours = open(path), old = newerOf(ours, args.includes('--old') ? open(args[args.indexOf('--old') + 1]) : null)
   if (old && (!ours || written(old) !== written(ours))) save(old)
 
-  const begun = Date.now(), readers = READERS.map(r => reader(r, { stop: begun + 45000 }))
-  const { now, read, of } = await takeReading({ staff, old, readers, say: console.log })
-  console.log(`read ${read} of ${of} in ${((Date.now() - begun) / 1000).toFixed(1)} seconds, with ${readers.map(r => `${r.asked} questions to ${r.name}`).join(' and ')}`)
-  const wrong = now ? problemsWith(now, staff, { missing: true }) : ['there are no numbers at all']
-  if (wrong.length) { console.log(`not writing that down: ${wrong.join('; ')}`); return 1 }
+  const { now, read, of } = await takeReading({ staff, old, readers, now: clock / 1000, say })
+  say(`read ${read} of ${of} in ${((Date.now() - begun) / 1000).toFixed(1)} seconds, with ${readers.map(r => `${r.asked} questions to ${r.name}`).join(' and ')}`)
+  const wrong = now ? problemsWith(now, staff, { missing: true, clock }) : ['there are no numbers at all']
+  if (wrong.length) { say(`not writing that down: ${wrong.join('; ')}`); return 1 }
   if (read) save(now)
   return read ? 0 : 1
 }
