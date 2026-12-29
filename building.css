@@ -46,6 +46,7 @@ h1 { font-size: clamp(23px, 7.9vw, 42px); line-height: 1.08; letter-spacing: -.0
 h1 span { display: block; }
 #words p { font-size: 17px; line-height: 1.32; margin-top: 10px; text-wrap: balance; }
 #words .plain { font-size: 14px; line-height: 1.36; color: var(--soft); margin-top: 8px; text-wrap: pretty; }
+#words .do { font-size: clamp(17px, 5.4vw, 21px); margin-top: 14px; }
 
 #sound { position: fixed; z-index: 5; right: 0; top: env(safe-area-inset-top, 0px); height: 48px; padding: 0 12px; font-size: 15px; display: flex; align-items: center; }
 #sound i { background: var(--night); padding: 5px 2px 5px 8px; }

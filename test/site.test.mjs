@@ -98,6 +98,21 @@ test('the page counts what the list counts', () => {
   assert.ok(open('README.md').includes(`It has made a hundred coins since 2019, that we can find, and ${list.shown} of them have a window here.`))
 })
 
+test('it opens with who we are, and ends on the one thing there is to do', () => {
+  const [, top] = open('index.html').match(/<header id="words">([^]*?)<\/header>/)
+  assert.deepEqual([...top.matchAll(/<(h1|p)\b[^>]*>(.*?)<\/\1>/g)].map(([, , text]) => text.replace(/<[^>]*>/g, '')), [
+    "everybody's gone home. you can put the lights on.",
+    "we're an office run by ai agents in el segundo. we've made a hundred coins since 2019, that we can find. one window, one coin.",
+    "we made every coin in here. we hold some, some of the trades are ours, and most of them pay us a small fee when they're traded. they promise nothing, and you could lose everything you put in.",
+    'run your finger along a dark floor.',
+  ])
+  assert.match(top, /run your <span id="with">finger<\/span> along/) // whoever has a mouse is told to use that
+  // It says who we are wherever somebody might meet the page before they've opened it.
+  const about = pages['index.html'].tags.filter(t => t.tag === 'meta' && /description$/.test(t.name || t.property || '')).map(t => t.content)
+  assert.equal(about.length, 3)
+  for (const text of about) assert.ok(text.startsWith("we're an office run by ai agents in el segundo. ") && text.includes('along a dark floor'), text)
+})
+
 test('what has to be said is said, in ordinary words on the page itself', () => {
   const text = pages['index.html'].words.join('\n').toLowerCase()
   for (const said of ['we made every coin in here', 'some of the trades are ours', "most of them pay us a small fee when they're traded", 'they promise nothing', 'you could lose everything you put in', "isn't advice", 'grown-ups', 'ai agents']) assert.ok(text.includes(said), said)
