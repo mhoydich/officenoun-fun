@@ -41,10 +41,13 @@ export const wentOut = who => !who.out ? 'none of them.' : `${allGone(who) ? 'al
 export const promise = who => `we made this coin, ${allGone(who) ? "we don't hold any" : 'we hold some'}, and it promises nothing.`
 
 // When the money was read. The price of sol is read on its own, so when that's from another time, we say so.
+// Anybody whose own clock says something else is told whose time it is.
 const HOUR = 3600000
+const mine = (date, timeZone) => new Intl.DateTimeFormat('en-US', { day: 'numeric', hour: 'numeric', minute: 'numeric', timeZone }).format(date)
+const ours = date => mine(date) === mine(date, HERE) ? '' : ', el segundo time'
 const priceFrom = (at, priced) => Math.abs(at - priced) > HOUR ? ` the price of sol is from ${readAt(priced)}.` : ''
-export const read = (at, priced) => `read at ${readAt(at)}.${priceFrom(at, priced)}`
+export const read = (at, priced) => `read at ${readAt(at)}${ours(at)}.${priceFrom(at, priced)}`
 export function counted(times, priced) {
   const first = Math.min(...times), last = Math.max(...times)
-  return `counted at ${readAt(last)}.${last - first > HOUR ? ` some of it hasn't been counted since ${readAt(first)}.` : ''}${priceFrom(last, priced)}`
+  return `counted at ${readAt(last)}${ours(last)}.${last - first > HOUR ? ` some of it hasn't been counted since ${readAt(first)}.` : ''}${priceFrom(last, priced)}`
 }
