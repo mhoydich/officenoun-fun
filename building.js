@@ -138,7 +138,11 @@ function pass(c, order = 0) {
     if (navigator.vibrate && navigator.userActivation?.hasBeenActive && !still.matches) navigator.vibrate(4)
     const words = guard.noticed(c, Date.now())
     if (words) speak(words, c.row)
-  } else { c.ping = now + wait; ears.note(c, true, wait) }
+  } else {
+    // It brightens a little to say it's been noticed, but never fast enough to flash, however hard somebody scrubs.
+    if (now - c.ping > 450 && now - c.since > 1000) c.ping = now + wait
+    ears.note(c, true, wait)
+  }
   caption.ask({ text: subtitle(c.person), who: c })
   if (fresh && !party && cells.every(q => q.on)) everything()
   wake()

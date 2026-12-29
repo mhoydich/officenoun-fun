@@ -30,7 +30,7 @@ export function level(c, now) {
   if (began && c.on) return bright(beatAt(now), c.row.index, c.place, (c.x + c.w / 2) / WIDE)
   if (!c.on) return fall(c.room.kind, now - c.off) * (now - c.off < 400 ? 1 : 0)
   let b = rise(c.room.kind, now - c.since, c.own)
-  if (c.row.floor === '13' && now - c.since > 400) b *= unwell(now)
+  if (c.row.floor === '13' && now - c.since > 1400) b *= unwell(now)
   const p = now - c.ping
   if (p >= 0 && p < 320) b += 0.16 * (1 - p / 320) ** 2
   return b

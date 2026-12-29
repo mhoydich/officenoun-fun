@@ -1,5 +1,6 @@
 // How a light comes on and goes off. Every kind of lamp has its own way of doing it,
-// but all of them are on by the time the next picture's drawn.
+// but all of them are on by the time the next picture's drawn. Nothing on this page goes on and off
+// more than three times in a second, because some people can't look at flashing.
 import { clamp } from './paint.js'
 
 const ease = t => 1 - (1 - clamp(t)) ** 3
@@ -12,8 +13,7 @@ const RISE = {
     if (t < 55) return 0.94
     if (t < 112) return 0.1
     if (t < 150) return 0.8
-    if (t < (own > 0.5 ? 235 : 290)) return 0.16
-    if (own > 0.72 && t > 330 && t < 372) return 0.3
+    if (t < (own > 0.7 ? 340 : own > 0.4 ? 235 : 290)) return 0.16
     return 1 + 0.12 * (1 - ease((t - 235) / 260))
   },
   // Twice, like a message arriving.

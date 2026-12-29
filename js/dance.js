@@ -22,4 +22,4 @@ export const lids = beat => { const t = beat % 4; return beat < 0 ? 0 : t < 0.09
 // And in between they look about in time.
 export const eyes = beat => [0, 2, 0, 2, 1, 1, 0, 2][Math.floor(beat * 2) % 8]
 // The letters on the roof take turns.
-export const letters = (beat, k, of) => beat < 0 || beat >= 12 ? (beat >= 12 && beat < 16 ? (beat * 2) % 1 < 0.5 : true) : beat < 8 ? Math.floor(beat * 4) % of !== k : (k + Math.floor(beat * 2)) % 2 === 0
+export const letters = (beat, k, of) => beat < 0 || beat >= 12 ? (beat >= 12 && beat < 16 ? beat % 1 < 0.5 : true) : beat < 8 ? Math.floor(beat * 4) % of !== k : (k + Math.floor(beat * 2)) % 2 === 0
