@@ -125,7 +125,7 @@ function climb() {
   sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon)
   root.classList.toggle('away', scrollY > 40)
   const under = !big && (view ? $('words').lastElementChild.getBoundingClientRect().bottom + 4 : base(rows[1])) > $('foot').getBoundingClientRect().bottom - 34
-  root.classList.toggle('deep', !last && (reading || under || (!chasing && ends < innerHeight - 50)))
+  root.classList.toggle('deep', !last && (reading || under || !!waiting || (!chasing && ends < innerHeight - 50)))
   root.classList.toggle('past', !last && past)
   // A line that's fading out keeps its words until it's gone.
   if (reading && (last || !past) && performance.now() - passed > 700) caption.rest()
@@ -204,9 +204,9 @@ function nudge() {
   if (touched) return
   later(nudge, 12000)
   if (document.hidden || file.who) return
-  const mid = scrollY + innerHeight * 0.62, far = r => Math.abs(r.wing.top + (r.y + r.tall / 2) * p - mid)
-  const row = [...rows].sort((a, b) => far(a) - far(b))[0], dark = row.list.filter(c => !c.on), c = dark[Math.floor(Math.random() * dark.length)]
-  if (c && far(row) < innerHeight * 0.4) { put(c, true); later(() => { if (!c.real && c !== caption.who) put(c, false) }, 1700) }
+  const mid = scrollY + innerHeight * 0.62, far = ({ row }) => Math.abs(row.wing.top + (row.y + row.tall / 2) * p - mid)
+  const dark = cells.filter(c => !c.on), near = Math.min(...dark.map(far)), any = dark.filter(c => far(c) === near), c = any[Math.floor(Math.random() * any.length)]
+  if (c && near < innerHeight * 0.4) { put(c, true); later(() => { if (!c.real && c !== caption.who) put(c, false) }, 1700) }
 }
 
 // ---------------------------------------------------------------- fingers
@@ -217,17 +217,22 @@ const spot = (w, e) => ({ x: (e.clientX - shift) / p - bx, y: (e.clientY + scrol
 const onScreen = e => ({ clientX: e.clientX, clientY: e.clientY })
 const slack = e => e.pointerType === 'mouse' ? 1 : 22
 const pressed = () => [...fingers.values()].some(f => !f.mouse)
+// What was kept back while there was a finger on the floor behind it.
+function heard() { if (waiting && !pressed()) { caption.ask(waiting); waiting = null; climb() } caption.lifted() }
 // That floor's done, so the next dark one comes to where the finger is, once they've all been up for a bit and nobody's
-// done anything else. The page never rolls back up.
+// done anything else. If it isn't done it only comes out from where the words go. The page never rolls back up.
+const LOOK = 700   // how long everybody on it gets looked at first
 let done = null, rest = 0
-function bringUp() {
-  const row = done, next = rows[row.index + 1]
-  done = null
-  if (view || still.matches || file.who || party || across.over || performance.now() - scrolled < 300 || !next || !row.list.every(c => c.on) || next.list.every(c => c.on)) return
-  const by = base(next) - sill()
-  if (by > 0) scrollTo({ top: scrollY + by, behavior: 'smooth' })
+function toGo(row) {
+  const next = rows[row.index + 1], lit = r => r.list.every(c => c.on)
+  return view || still.matches ? 0 : Math.max(0, base(next && lit(row) && !lit(next) ? next : row) - sill())
 }
-for (const e of ['touchend', 'touchcancel']) addEventListener(e, e => { if (done && !e.touches.length) { clearTimeout(rest); rest = later(bringUp, 700) } }, { capture: true, passive: true })
+function bringUp() {
+  const by = file.who || party || across.over || performance.now() - scrolled < 300 ? 0 : toGo(done)
+  done = null
+  if (by) scrollTo({ top: scrollY + by, behavior: 'smooth' })
+}
+for (const e of ['touchend', 'touchcancel']) addEventListener(e, e => { if (done && !e.touches.length) { clearTimeout(rest); rest = later(bringUp, LOOK) } }, { capture: true, passive: true })
 for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => { done = null; clearTimeout(rest) }, { capture: true, passive: true })
 function look(e) { gaze.x = (e.clientX - shift) / p; gaze.y = (e.clientY + scrollY) / p; gaze.at = performance.now(); wake() }
 
@@ -312,9 +317,9 @@ for (const w of wings) {
     // The file waits for the click that comes next, or that click would land on the paper.
     handled = now
     tapped = tap && wasTap(f, e) ? f.c : null
-    if (waiting) { caption.ask(waiting); waiting = null }
-    caption.lifted()
-    if (tap && f.far && f.c && !f.mouse) done = f.c.row
+    if (tap && (f.far || waiting) && f.c && !f.mouse) done = f.c.row
+    // If the floor's about to go up, the words let everybody on it be seen first.
+    if (waiting && done && toGo(done)) later(heard, LOOK + 120); else heard()
     f.far = true
   }
   w.el.addEventListener('pointerup', e => lift(e, true))
