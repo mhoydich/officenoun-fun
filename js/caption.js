@@ -4,7 +4,7 @@
 import { clamp } from './paint.js'
 
 const SETTLE = 90, HOLD = 420, LATE = 700
-const HEARD = 650        // a line isn't read out until it's been up for this long, or a wipe would be five of them
+const HEARD = 650        // a line's only read out when it's been up for this long and the finger hasn't gone on to somebody else
 const LATER = 3400       // and this is how long somebody has with a joke before they're told what else they can do
 
 export function makeCaption({ box, live, button, idle, still = () => false }) {
@@ -39,8 +39,9 @@ export function makeCaption({ box, live, button, idle, still = () => false }) {
       if (line.hint) more = setTimeout(() => { hint.classList.add('on'); tell(line.hint) }, LATER)
       fit()
       if (!still()) for (const e of box.children) e.animate?.([{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 120, easing: 'ease-out' })
-      if (!line.quiet) tell(words, heard)
     }
+    // Once the hint's been read out as well, there's no going back to the joke.
+    if (!line.quiet && !(same && line.hint && live.textContent === line.hint)) tell(words, heard)
     linger(line)
   }
   // Nobody stays up for ever, and not for as long when there's somewhere you're wanted. Unless it's what you came for.
@@ -57,7 +58,7 @@ export function makeCaption({ box, live, button, idle, still = () => false }) {
       const now = performance.now(), pace = now - last
       last = now
       if (shown && said === all(line) && !want) { linger(line); return }
-      want = line; since = since || now
+      want = line; since = since || now; clearTimeout(told)
       // On the way along a floor nobody's settled until they've been over a window for longer than they were over the last.
       if (now - since > LATE) { clearTimeout(timer); show(line) } else soon(Math.min(since + LATE - now, Math.max(pace < 300 ? clamp(pace * 1.6, 150, 260) : SETTLE, held(now))))
     },
