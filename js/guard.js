@@ -51,6 +51,12 @@ export function makeGuard(floors) {
       if (off % 9 === 0) { spoke = clock; return 'i can do this all night.' }
       return null
     },
+    // Which floor to go to if you'd like to see him. If he's between two, it's the one he's about to walk in on.
+    bound(clock) {
+      let o = owlAt(legs, clock)
+      while (o.kind === 'stairs' || o.kind === 'lift') o = owlAt(legs, o.to + 1)
+      return o.floor
+    },
     where(clock) {
       const o = owlAt(legs, clock)
       if (o.kind === 'desk') return "the owl's at his desk."

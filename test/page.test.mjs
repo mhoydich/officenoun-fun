@@ -3,7 +3,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { makeGuard } from '../js/guard.js'
 import { centsOf, change, together } from '../js/money.js'
+import { ROUND } from '../js/owl.js'
 import { basement, tower } from '../js/plan.js'
 import * as scene from '../js/scene.js'
 import { cash, clock, counted, day, inIt, joke, onDesk, promise, read, readAt, sending, subtitle, wall, wentOut } from '../js/words.js'
@@ -124,4 +126,19 @@ test('nobody says that a pool is all the money there is, because other people ca
   assert.equal(inIt(0, 0, false), "nothing. there's no money in it.")
   const print = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
   assert.match(print, /that's all there is, apart from any pool somebody else has made\./)
+})
+
+test('the line about the owl takes you where he is, or where he is about to be', () => {
+  const asFloor = r => ({ floor: r.floor, cells: r.spots }), up = tower(floors).rows.map(asFloor).reverse(), down = basement(floors).rows.map(asFloor).reverse()
+  const guard = makeGuard([...down, { floor: 'street', cells: [] }, ...up]), all = [...up, ...down].map(r => r.floor), seen = new Set()
+  for (let t = 0; t < ROUND; t += 250) {
+    const said = guard.where(t), to = guard.bound(t), on = guard.at(t)
+    assert.ok(to === 'street' || all.includes(to), `${said} ${to}`)
+    if (/ on \d/.test(said)) assert.equal(said, `the owl's on ${to}.`)
+    else if (/desk/.test(said)) assert.equal(to, 'street')
+    else if (/basement/.test(said)) assert.match(to, /^B/)
+    else assert.equal(guard.at([...Array(120)].map((_, i) => t + i * 250).find(later => !['stairs', 'lift'].includes(guard.at(later).kind))).floor, to)
+    seen.add(on.kind)
+  }
+  for (const kind of ['desk', 'walk', 'look', 'stairs', 'lift']) assert.ok(seen.has(kind), kind)
 })

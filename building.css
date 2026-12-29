@@ -106,6 +106,8 @@ h1 span { display: block; }
 .till :empty { display: none; }
 #caption.quiet { font-size: 15px; color: var(--soft); }
 .deep #caption.quiet { visibility: hidden; }
+/* Fingers go through this one to the building, and the script knows a tap when it sees one. */
+#owl { pointer-events: none; }
 #open { position: relative; pointer-events: auto; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; color: #ffe48a; margin-left: 3px; }
 #open::after { content: ""; position: absolute; inset: -14px -14px -12px; }
 

@@ -189,7 +189,7 @@ function nudge() {
 // ---------------------------------------------------------------- fingers
 
 const fingers = new Map(), gaze = { x: 0, y: 0, at: -1e9 }
-let handled = -1e9, tapped = null
+let handled = -1e9, tapped = null, hailed = false
 const spot = (w, e) => ({ x: (e.clientX - shift) / p - bx, y: (e.clientY + scrollY - w.top) / p })
 const slack = e => e.pointerType === 'mouse' ? 1 : 22
 const pressed = () => [...fingers.values()].some(f => !f.mouse)
@@ -202,6 +202,27 @@ function bringUp(row) {
 }
 function look(e) { gaze.x = (e.clientX - shift) / p; gaze.y = (e.clientY + scrollY) / p; gaze.at = performance.now(); wake() }
 
+// The line about the owl's a button, but a wipe that starts on it goes straight through to the building. It has to be a tap.
+function onLine(e) {
+  const line = $('owl'), r = line.getBoundingClientRect()
+  return r.width > 0 && getComputedStyle(line).visibility === 'visible' && e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10
+}
+addEventListener('pointerdown', e => { hailed = !e.button && !across.busy && onLine(e) }, { capture: true, passive: true })
+addEventListener('click', e => {
+  if (!hailed || !e.detail || !onLine(e)) return
+  hailed = false; tapped = null
+  e.preventDefault(); e.stopPropagation(); seeOwl()
+}, true)
+$('owl').addEventListener('click', seeOwl)
+// If he isn't on a floor he's at his desk. Whoever pressed a key is taken there as well as the page.
+function seeOwl(e) {
+  const on = guard.bound(Date.now()), row = rows.find(r => r.floor === on)
+  face(row || downstairs, 0.45, still.matches ? 'instant' : 'smooth')
+  if (!e || e.detail) return
+  if (row) stand(row.list[0])
+  ;(row ? row.list[0].button : $('board').querySelector('summary')).focus({ preventScroll: true })
+}
+
 for (const w of wings) {
   w.el.addEventListener('pointerdown', e => {
     if (e.button || e.target.closest('.door')) return
@@ -209,7 +230,7 @@ for (const w of wings) {
     // A finger that's only stopping the page from rolling doesn't want a file.
     fingers.set(e.pointerId, { mouse, at, c, was: !!c && c.on && (mouse || now - scrolled > 160), from: [e.clientX, e.clientY], t: now, far: false, seen: now })
     look(e)
-    if (c && !(mouse && c.on)) pass(c)
+    if (c && !hailed && !(mouse && c.on)) pass(c)
   })
   w.el.addEventListener('pointermove', e => {
     if (across.busy) return
@@ -219,6 +240,8 @@ for (const w of wings) {
     if (mouse && now - f.seen > 250) f.at = spot(w, e)
     f.seen = now
     if (Math.hypot(e.clientX - f.from[0], e.clientY - f.from[1]) > 9) f.far = true
+    if (hailed && !f.far) return
+    hailed = false
     // Every window between here and the last place we saw it, however fast it went. The one it's still
     // on only counts if the owl's just turned it off.
     const path = e.getCoalescedEvents?.() || [], met = []
@@ -280,7 +303,7 @@ function next(c, key) {
 
 const downstairs = { wing: wings[0], y: plans.up.lobby, tall: LOBBY }
 let rattled = -1e9
-door.addEventListener('click', () => { rattled = performance.now(); ears.thud(); caption.say({ text: INSIDE }); wake() })
+door.addEventListener('click', () => { rattled = performance.now(); ears.thud(); caption.say({ text: "it's locked." }); wake() })
 $('read-board').addEventListener('click', () => { $('board').open = true; $('board').scrollIntoView({ block: 'start', behavior: still.matches ? 'auto' : 'smooth' }) })
 // It's a long way back up from the end of the list, so there's a way out down there as well.
 const shut = make('button', { type: 'button', className: 'shut', textContent: 'shut the board' })
