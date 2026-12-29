@@ -195,7 +195,7 @@ const nap = ms => new Promise(done => setTimeout(done, ms))
 //   most   how many accounts it gives at a time
 //   pause  the least time between two questions of the same kind, in milliseconds
 export const READERS = [
-  // PublicNode says scripts are welcome. It remembers a bit less than a day.
+  // PublicNode says this is free, scripts included, with no account. It remembers a bit less than a day.
   { name: 'publicnode', url: 'https://solana-rpc.publicnode.com', most: 10, pause: 120 },
   // Solana's own. It remembers everything, and allows ten questions of a kind in ten seconds.
   { name: 'solana', url: 'https://api.mainnet.solana.com', most: 100, pause: 1100 },

@@ -1,4 +1,4 @@
-Jost, the lettering in this app
+Jost, the lettering on this site
 
 Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost)
 

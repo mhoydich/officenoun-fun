@@ -59,7 +59,7 @@ export function pavement(g, bx, plan, wide) {
   const put = (x, dy, w, h, c) => { g.fillStyle = c; g.fillRect(lampX + x, y + dy, w, h) }
   put(0, -47, 2, 51, '#2c3149'); put(0, -47, 1, 51, '#5c668f'); put(-1, 3, 4, 2, '#1c2033')
   put(0, -49, 12, 1, '#5c668f'); put(1, -48, 11, 1, '#2c3149'); put(9, -49, 8, 2, '#3a4160'); put(10, -47, 6, 1, '#fff0c0')
-  // A hydrant, and a parking meter nobody's fed since 1974.
+  // A hydrant.
   const hx = bx + 118; const q = (x, dy, w, h, c) => { g.fillStyle = c; g.fillRect(hx + x, y + dy, w, h) }
   q(1, -5, 3, 1, '#ffb27a'); q(0, -4, 5, 7, '#c8452f'); q(0, -4, 1, 7, '#f08a62'); q(-1, -2, 7, 2, '#a5341f'); q(0, 3, 5, 1, '#6f2317')
 }
