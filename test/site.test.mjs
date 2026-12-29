@@ -254,11 +254,11 @@ test('a wrong address finds its way home, whatever folder the site is in', async
   assert.ok(files.includes('building.js'))
   assert.equal(await door('/', '/nope'), '/')
   assert.equal(await door('/', '/a/b/c'), '/')
-  assert.equal(await door('/officenoun-lights/', '/officenoun-lights/nope'), '/officenoun-lights/')
-  assert.equal(await door('/officenoun-lights/', '/officenoun-lights/a/b/c/'), '/officenoun-lights/')
+  assert.equal(await door('/office/', '/office/nope'), '/office/')
+  assert.equal(await door('/office/', '/office/a/b/c/'), '/office/')
   assert.equal(await door('/some/where/', '/some/where/else'), '/some/where/')
   assert.equal(await door('/', '//somewhere.example/else'), '/')
-  assert.equal(await door(null, '/officenoun-lights/nope'), '/')
+  assert.equal(await door(null, '/office/nope'), '/')
 })
 
 test('packed for some other address, it says that one where it has to and nothing else changes', t => {
