@@ -67,7 +67,8 @@ export const inIt = (who, { much, cents }) => much <= 0 ? "nothing. there's no m
 // How many of an old one have left the office. One of them left whole, on the day it was made.
 const allGone = who => who.out >= who.made
 export const wentOut = who => !who.out ? 'none of them.' : `${allGone(who) ? 'all ' : ''}${many(who.out)} of them.`
-export const promise = who => `we made this coin, ${allGone(who) ? "we don't hold any" : 'we hold some'}, and it promises nothing.`
+// Every trade pays the office a little, except when it's one of the old ones.
+export const promise = who => `we made this coin, ${allGone(who) ? "we don't hold any" : 'we hold some'}, ${who.kind === 'old' ? '' : "we get a small fee when it's traded, "}and it promises nothing.`
 
 // When the money was read. What a sol costs is read on its own, so when that's from another time, we say so. The same
 // goes for eth and bnb.

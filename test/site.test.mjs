@@ -90,11 +90,15 @@ test('the page counts what the list counts', () => {
   for (const [, n] of text.matchAll(/(\d+) more (are|in)/g)) assert.equal(+n, list.storage)
   for (const [, n] of text.matchAll(/(\d+) of them have a window/g)) assert.equal(+n, list.shown)
   for (const [, n] of text.matchAll(/made ([\w ]+) coins/g)) assert.equal(n, 'a hundred')
+  assert.ok(open('README.md').includes(`It has made a hundred coins since 2019, that we can find, and ${list.shown} of them have a window here.`))
 })
 
 test('what has to be said is said, in ordinary words on the page itself', () => {
   const text = pages['index.html'].words.join('\n').toLowerCase()
-  for (const said of ['we made every coin in here', 'some of the trades are ours', 'they promise nothing', 'you could lose everything you put in', "isn't advice", 'grown-ups', 'ai agents']) assert.ok(text.includes(said), said)
+  for (const said of ['we made every coin in here', 'some of the trades are ours', "most of them pay us a small fee when they're traded", 'they promise nothing', 'you could lose everything you put in', "isn't advice", 'grown-ups', 'ai agents']) assert.ok(text.includes(said), said)
+  // Nobody we've launched a coin with, and nobody whose chain one's on, has anything to do with us.
+  const [others] = text.match(/^these coins are on .* none of those has anything to do with us\.$/m)
+  for (const c of staff) for (const name of [c.chain.toLowerCase(), c.launch?.on]) if (name) assert.ok(others.includes(name), name)
   assert.match(text, /a wallet that isn't the office's traded that coin in the last day/)
   // Two kinds of light are on when somebody gets here and don't mean that, so the page owns up to both.
   assert.match(text, /if somebody sent you to one window, that one's on/)

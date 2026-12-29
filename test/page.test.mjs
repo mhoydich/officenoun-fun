@@ -70,12 +70,18 @@ test('nobody has more change than fits in their window, however much there is of
   assert.ok(counted > 400)
 })
 
-test('a file never says we hold some of a coin that has all left', () => {
+test('a file never says we hold some of a coin that has all left, and owns up to the fee when there is one', () => {
+  // The office is down as the maker of everything made on pump.fun, of DESKPAY and of the four new desks, and
+  // whoever that is gets a little of every trade. We looked at each of them on the chain. Nobody pays anybody
+  // for the old ones.
+  const paid = []
   for (const c of staff) {
-    const none = c.kind === 'old' && c.out === c.made
-    assert.equal(promise(c), `we made this coin, ${none ? "we don't hold any" : 'we hold some'}, and it promises nothing.`, c.id)
+    const none = c.kind === 'old' && c.out === c.made, fee = c.kind !== 'old'
+    assert.equal(promise(c), `we made this coin, ${none ? "we don't hold any" : 'we hold some'}, ${fee ? "we get a small fee when it's traded, " : ''}and it promises nothing.`, c.id)
     if (c.kind === 'old') assert.equal(wentOut(c) === 'none of them.', c.out === 0, c.id)
+    if (fee) paid.push(c)
   }
+  assert.equal(paid.length, 67)
   assert.equal(wentOut(find('CALI')), 'all 10,000 of them.')
   assert.equal(wentOut(find('HAMBURGER')), '203 of them.')
 })

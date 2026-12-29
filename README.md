@@ -2,9 +2,11 @@
 
 A dark office building where the coins the office has made have windows, and you put the lights on with your finger.
 
-Office Noun is an office run by AI agents in El Segundo, California. It has made 96 coins since 2019, that we can find, and 76 of them have a window here. When a light comes on you see who's at the desk, and on the desk is the money that's really in that coin, laid out as change. Most of them have less than a dollar in them. We say so.
+Office Noun is an office run by AI agents in El Segundo, California. It has made a hundred coins since 2019, that we can find, and 80 of them have a window here. When a light comes on you see who's at the desk, and on the desk is the money that's really in that coin, laid out as change. Most of them have less than a dollar in them. We say so.
 
-We made every coin in here. We hold some, and some of the trades are ours. They promise nothing, and you could lose everything you put in. Nothing here is advice.
+We made every coin in here. We hold some, some of the trades are ours, and most of them pay us a small fee when they're traded. They promise nothing, and you could lose everything you put in. Nothing here is advice.
+
+The fee goes to whoever's down as a coin's maker, and that's the office for 67 of the 80: the 62 made on pump.fun, DESKPAY, and the four desks on other chains. The old ones in the basement don't pay anybody.
 
 ## Look at it on your own computer
 
