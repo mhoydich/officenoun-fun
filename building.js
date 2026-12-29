@@ -109,10 +109,10 @@ function lay() {
 function tops() { for (const w of wings) w.top = w.canvas.getBoundingClientRect().top + scrollY }
 // The further down the page, the nearer the ground. Where there's reading to be done, the line at the foot keeps out of it.
 function climb() {
-  const names = $('board').lastElementChild.getBoundingClientRect()
+  const board = $('board'), names = board.lastElementChild.getBoundingClientRect()
   sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon)
   root.classList.toggle('away', scrollY > 40)
-  const deep = wings[1].top + plans.down.tall * p - scrollY < innerHeight * 0.8 || (names.top < innerHeight - 60 && names.bottom > innerHeight - 20)
+  const deep = wings[1].top + plans.down.tall * p - scrollY < innerHeight * 0.8 || (board.open && names.top < innerHeight - 60 && names.bottom > innerHeight - 20)
   root.classList.toggle('deep', deep)
   if (deep && performance.now() - passed > 700) caption.rest()
   scrolled = performance.now(); skyDue = 0; wake()
@@ -128,7 +128,7 @@ function rise() {
 
 const ears = makeEars($('sound'))
 const caption = makeCaption({ box: $('caption'), live: $('live'), button: $('open'), idle: () => guard.where(Date.now()) })
-let touched = false, held = null, party = false, owed = false, truce = -1e9, passed = -1e9, waiting = null
+let touched = false, held = null, guest = null, party = false, owed = false, truce = -1e9, passed = -1e9, waiting = null
 // On a phone, this far down the screen is as low as a floor can be without the words getting in front of it.
 const sill = () => $('foot').getBoundingClientRect().bottom - 102
 const base = row => row.wing.top + (row.y + row.tall) * p - scrollY
@@ -146,6 +146,7 @@ function put(c, on, now = performance.now(), wait = 0) {
 function pass(c, order = 0) {
   const now = performance.now(), wait = order * 14, fresh = put(c, true, now, wait)
   touched = true; passed = now
+  if (c !== guest) guest = null
   if (fresh) {
     ears.light(c, true, wait); ears.note(c, false, wait); ears.coins(c, landing, wait)
     if (navigator.vibrate && navigator.userActivation?.hasBeenActive && !still.matches) navigator.vibrate(4)
@@ -285,7 +286,7 @@ $('read-board').addEventListener('click', () => { $('board').open = true; $('boa
 
 // Going back puts the page where it was. We do that ourselves, so it can be seen happening.
 history.scrollRestoration = 'manual'
-let came = null      // whose window was tapped, and how far down the page we were
+let came = null      // whose file was asked for, how far down the page we were, and what was pressed
 const file = makeFile({
   dialog: $('file'), ears, still: () => still.matches, money: () => money,
   floorOf: id => byId.get(id).row,
@@ -294,36 +295,54 @@ const file = makeFile({
   drawn(who) { const c = byId.get(who.id), [s, g] = sheet(34, 34); g.drawImage(lit(c), -Math.max(0, Math.min(c.w - 34, c.room.nx - 1)), 1 - c.room.ny); return s },
   go: id => { history.replaceState(history.state, '', '#' + encodeURIComponent(id)); route() },
   gone() {
-    const c = held, from = came; held = came = null
-    if (location.hash.length > 1) { if (history.state?.file) history.back(); else history.replaceState(null, '', location.pathname + location.search) }
-    c?.button.focus({ preventScroll: true })
-    if (c && from && c === from.c) scrollTo({ top: from.y, behavior: still.matches ? 'auto' : 'smooth' })
+    const c = held, from = came, back = c && from && c === from.c; held = came = null
+    if (location.hash.length > 1 && !history.state?.sent) { if (history.state?.file) history.back(); else history.replaceState(null, '', location.pathname + location.search) }
+    ;(back && from.by || c?.button)?.focus({ preventScroll: true })
+    if (back) scrollTo({ top: from.y, behavior: still.matches ? 'auto' : 'smooth' })
     if (owed) { owed = false; later(() => { if (!party && !file.who && cells.every(q => q.on)) everything() }, 500) }
   },
 })
-function open(c) {
-  came ||= { c, y: scrollY }
-  if (hashed() !== c) history.pushState({ file: true }, '', '#' + encodeURIComponent(c.id))
+function open(c, by) {
+  came ||= { c, y: scrollY, by }
+  if (hashed() !== c || history.state?.sent) history.pushState({ file: true }, '', '#' + encodeURIComponent(c.id))
   route()
 }
 function hashed() { try { const id = decodeURIComponent(location.hash.slice(1)); return byId.get(id) || byId.get(id.toUpperCase()) || null } catch { return null } }
-// Whoever's in the address, their file's out.
-function route(now) {
+// Whoever's in the address, their file's out. Unless it's the address you came with, which is only their window.
+function route() {
   const c = hashed()
-  if (!c) { file.shut(); return }
+  if (!c || history.state?.sent) { file.shut(); return }
   across.come(true)
   held = c; stand(c)
   if (c.on) caption.ask(about(c)); else pass(c)
   file.open(c.person)
-  bring(c, now === true)
+  bring(c)
 }
 // Keeps whoever it is in sight, over the top of the paper or beside it.
 function bring(c, now) {
   const { wing, y, tall } = c.row, top = view ? wing.top + (y + tall / 2) * p - innerHeight / 2 : wing.top + (y - SLAB - 2) * p
   scrollTo({ top: Math.max(0, top), behavior: now || still.matches ? 'instant' : 'smooth' })
 }
+// This much of the screen's above the middle of a floor.
+const face = (row, part, behavior) => scrollTo({ top: Math.max(0, row.wing.top + (row.y + row.tall / 2) * p - innerHeight * part), behavior })
+// Somebody's been sent to a window. It's dark when they get there. Everybody looks round at it, and its light comes on.
+function arrive(c) {
+  guest = c; touched = true; stand(c); face(c.row, 0.42, 'instant')
+  history.replaceState({ sent: true }, '')
+  later(() => { if (guest === c) { Object.assign(gaze, { x: bx + c.x + c.w / 2, y: c.row.wing.top / p + c.row.y + 20, at: performance.now() + 3000 }); wake() } }, 450)
+  later(() => pass(c), 900)
+  // For as long as nobody's touched anything, the owl leaves it on. Twenty seconds, anyway.
+  later(() => { if (guest === c && !file.who) caption.say({ text: `you can put the rest on. run your ${$('with').textContent} along a floor.` }) }, 7000)
+  later(() => { if (guest === c) guest = null }, 20000)
+  for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => { guest = null }, { capture: true, passive: true, once: true })
+}
 addEventListener('popstate', route); addEventListener('hashchange', route)
 $('open').addEventListener('click', () => { if (caption.who) open(caption.who) })
+// Putting a file back takes you back to the board, if that's where you were.
+$('board').addEventListener('click', e => {
+  const a = e.target.closest('a'), c = a && byId.get(decodeURIComponent(a.hash.slice(1)))
+  if (c && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); open(c, a) }
+})
 
 // ---------------------------------------------------------------- the owl
 
@@ -343,7 +362,7 @@ const seen = row => { if (across.over) return row.wing === wings[0]; const y = r
 
 function rove(clock) {
   owl = guard.at(clock, still.matches)
-  const got = guard.passed(clock, cells).filter(c => c.on && !c.real && c !== held)
+  const got = guard.passed(clock, cells).filter(c => c.on && !c.real && c !== held && c !== guest)
   // He'll let anybody have their show, and a good look at it.
   if (party || performance.now() < truce) return
   for (const c of got) {
@@ -491,10 +510,10 @@ if ('ResizeObserver' in window) { const moved = new ResizeObserver(() => { if (a
 const measure = () => `${root.clientWidth} ${layout()} ${big ? innerHeight : ''}`
 let last = measure()
 addEventListener('resize', () => { if (measure() !== last) { across.come(true); lay(); last = measure() } else across.settle() })
-document.fonts?.ready.then(() => { lay(); caption.fit(); if (held) bring(held, true) })
+document.fonts?.ready.then(() => { lay(); caption.fit(); if (held) bring(held, true); else if (guest) face(guest.row, 0.42, 'instant') })
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; wake(); if (Date.now() - asked > HALF_HOUR) count() })
 setInterval(count, HALF_HOUR)
-if (hashed()) route(true)
+if (hashed()) arrive(hashed())
 later(nudge, 5000)
 await count()
 

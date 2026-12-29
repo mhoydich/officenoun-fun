@@ -75,6 +75,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
       back,
       el('div', { class: 'top' }, shot, el('div', {}, named, p.say && el('p', { class: 'means' }, p.say), p.ticker !== p.name && el('p', { class: 'ticker' }, p.ticker))),
       el('p', { class: 'joke' }, joke(p)),
+      el('p', { class: 'ways send' }, send, status),
       el('dl', {},
         typed('started', born(Date.parse(p.started))),
         LEFT[p.id] && typed('left', `pump.fun's curve, on ${left(LEFT[p.id])}. it's had a pool of its own since.`),
@@ -88,8 +89,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
         typed('address', address, SAME[p.id] && el('p', { class: 'red' }, SAME[p.id]), copy)),
       el('p', { class: 'promise' }, promise(p)),
       el('p', { class: 'ways' }, p.pump && el('a', { href: p.pump, target: '_blank', rel: 'noopener noreferrer' }, 'its page on pump.fun'), el('a', { href: p.chainLink, target: '_blank', rel: 'noopener noreferrer' }, 'see it on the chain')),
-      el('p', { class: 'ways' }, step('before', before), step('after', after)),
-      el('p', { class: 'ways' }, send, status))
+      el('p', { class: 'ways' }, step('before', before), step('after', after)))
   }
   // The money's laid out to fit the paper, so it can only be done once the paper's there.
   function count() {

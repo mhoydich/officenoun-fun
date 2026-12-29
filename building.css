@@ -120,7 +120,7 @@ h1 span { display: block; }
 .paper h2 { font-size: 31px; line-height: 1.02; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .means { font-size: 18px; line-height: 1.2; margin-top: 5px; }
 .ticker { font-size: 15px; color: var(--faint); margin-top: 5px; overflow-wrap: anywhere; }
-.joke { font-size: 20px; line-height: 1.3; margin: 16px 0 14px; text-wrap: pretty; }
+.joke { font-size: 20px; line-height: 1.3; margin: 16px 0 4px; text-wrap: pretty; }
 .row { display: grid; grid-template-columns: 82px 1fr; gap: 0 10px; border-top: 1px solid #bfb394; padding: 9px 0 10px; }
 dt { font-size: 14px; line-height: 1.5; color: var(--faint); }
 dd { font: 16px/1.42 var(--type); min-width: 0; }
@@ -135,6 +135,7 @@ dd p.red { margin-top: 8px; }
 .promise { border-top: 1px solid #bfb394; font-size: 19px; line-height: 1.3; padding: 14px 0 6px; }
 .ways { display: flex; flex-wrap: wrap; gap: 0 26px; font-size: 17px; }
 .ways > * { padding: 11px 0; text-align: left; }
+.send { margin-bottom: 6px; }
 .link { text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; }
 .did { color: var(--faint); }
 
