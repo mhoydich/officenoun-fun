@@ -48,7 +48,9 @@ test('every note of the tune is heard, and the last one most of all', () => {
     const tune = played.slice(before), notes = SCORE.lead.length + SCORE.bass.length + SCORE.chords.flatMap(([, ms]) => ms).length
     assert.equal(tune.length, notes + SCORE.clicks.length)
     for (const s of tune) assert.ok(s.stops - s.starts > 0.45, `the note at ${(s.starts - at).toFixed(2)} s is let go ${(s.stops - s.starts).toFixed(2)} s after it starts`)
-    const end = Math.max(...SCORE.lead.map(([t]) => t)); assert.ok(tune.filter(s => Math.abs(s.starts - at - end) < 0.001 && s.stops === Infinity).length >= 2)
+    const end = SCORE.lead.at(-1)[0], last = tune.filter(s => s.starts - at > end - 0.31 && s.buffer.length > 12000)   // not the ticks
+    assert.ok(Math.abs(Math.max(...last.map(s => s.starts)) - at - end) < 0.001, 'the top of the last chord lands on the beat')
+    assert.equal(last.filter(s => s.stops === Infinity).length, 6, 'and all of it rings out')
   }
 })
 
