@@ -77,7 +77,9 @@ const wood = low => () => ({ long: 0.085, dull: 0.55, hits: [[0, 0.5 + roll() * 
 const metal = (f, life) => () => ({ long: 0.3, dull: 0.8, hits: [[0, 1], [0.021 + roll() * 0.012, 0.36], [0.047 + roll() * 0.02, 0.14]], rings: [[f, 1, life], [f * 1.62, 0.62, life * 0.7], [f * 2.31, 0.34, life * 0.42]], noise: [0.25, 0.0008] })
 // What it's called, how many different ones there are, and how to make one.
 const BOX = {
-  on: [14, wood(1)], off: [8, wood(0.78)], deep: [6, wood(0.56)],
+  on: [14, wood(1)], off: [8, wood(0.78)],
+  // The guard does it with his whole hand. He's round every few seconds, so he's quiet about it.
+  deep: [6, () => ({ long: 0.2, dull: 0.3, hits: [[0, 0.45], [0.014 + roll() * 0.006, 1]], rings: [[168, 1, 0.026], [94, 0.9, 0.042], [410, 0.45, 0.009], [1480, 0.6, 0.0042], [2760, 0.55, 0.0028]], noise: [1, 0.0014] })],
   c25: [4, metal(3150, 0.05)], c10: [4, metal(5150, 0.036)], c5: [4, metal(3700, 0.03)], c1: [4, metal(4250, 0.017)],
   note: [5, () => ({ long: 0.09, dull: 0.2, hits: [[0, 0.6], [0.012 + roll() * 0.01, 1]], rings: [], noise: [1, 0.009] })],
   wad: [4, () => ({ long: 0.12, dull: 0.12, hits: [[0, 1]], rings: [[132, 1, 0.02], [205, 0.5, 0.014]], noise: [0.9, 0.006] })],
@@ -171,7 +173,7 @@ export function makeSound(ctx, { to = ctx.destination, loud = 0.75 } = {}) {
     ctx, out,
     // The switch going over. on is the light, not the lever.
     click(on, at = ctx.currentTime, { pan = 0, gain = 1, deep = false } = {}) {
-      play(pick(deep ? 'deep' : on ? 'on' : 'off'), at, { gain: gain * (deep ? 0.17 : 0.14) * (0.82 + roll() * 0.36), rate: 0.93 + roll() * 0.14, pan, room: 0.12 })
+      play(pick(deep ? 'deep' : on ? 'on' : 'off'), at, { gain: gain * (deep ? 0.2 : 0.14) * (0.82 + roll() * 0.36), rate: 0.93 + roll() * 0.14, pan, room: deep ? 0.35 : 0.12 })
     },
     // Somebody's window. place counts from the left. soft is for one that was already lit.
     note(floor, place, count, { at = ctx.currentTime, pan = 0, soft = false } = {}) {
