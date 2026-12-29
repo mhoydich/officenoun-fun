@@ -87,7 +87,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
         whose(p) && typed('belongs to', whose(p)),
         p.kind === 'old' && typed('made so far', many(p.made)),
         p.kind === 'old' && p.out != null && typed('left the office', wentOut(p)),
-        v?.last && typed('last in', day(Date.parse(v.last))),
+        v?.last && typed('last trade', day(Date.parse(v.last))),
         p.note && typed('note', el('span', { class: 'red' }, p.note + '.')),
         TAX[p.id] && typed('tax', TAX[p.id]),
         p.kind === 'desk' && typed('same name', DESKS),
