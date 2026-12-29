@@ -164,7 +164,7 @@ export function makeSky(far, near) {
     faint = s && { s, k }
   }
 
-  // The whole picture's only painted again when we've gone up or down. The rest of the time it's only the plane, if there is one.
+  // It's only all painted again when we've gone up or down. The rest of the time it's just the plane, if there is one.
   let from = null, seen = null
   function draw(now, still) {
     const p = still ? null : plane(now)

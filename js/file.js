@@ -31,8 +31,8 @@ function paperclip() {
   return c
 }
 
-const OUT = 280, BACK = 220     // how long the paper takes to come out, and to go back
-const PATIENCE = 1500           // how long a picture has to turn up
+const OUT = 280, BACK = 220   // how long the paper takes to come out, and to go back
+const PATIENCE = 1500         // how long a picture has to turn up
 
 // drawn(who) gives a canvas of them at their desk. floorOf says which floor they're on, and beside who's either side.
 // going(ms) hears when it starts to go back and how long that'll take, and gone() when it has.
@@ -55,7 +55,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     return v.others > 0 ? `${share(v.others)} of it's somebody else's.` : 'us. nobody else has any.'
   }
 
-  // The coin's own picture. The paper's blank until it's here, and if it isn't soon there's a photo of them at their desk.
+  // The coin's own picture, on blank paper until it's here. If it isn't soon, there's a photo of them at their desk.
   function photo(p) {
     const shot = el('figure', { class: 'shot' }, paperclip()), snap = () => { shot.classList.add('snap'); shot.prepend(drawn(p)) }
     if (!p.picture) { snap(); return shot }

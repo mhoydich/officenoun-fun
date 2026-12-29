@@ -4,8 +4,7 @@
 import { clamp } from './paint.js'
 
 const SETTLE = 90, HOLD = 420, LATE = 700
-const HEARD = 650        // a line's only read out when it's been up for this long and the finger hasn't gone on to somebody else
-const LATER = 3400       // and this is how long somebody has with a joke before they're told what else they can do
+const HEARD = 650, LATER = 3400   // how long before a line's read out, and before somebody who was sent here gets the hint
 
 export function makeCaption({ box, live, button, idle, still = () => false }) {
   let shown = null, said = '', at = 0, want = null, since = 0, last = -1e9, timer = 0, away = 0, told = 0, more = 0
@@ -59,7 +58,7 @@ export function makeCaption({ box, live, button, idle, still = () => false }) {
       last = now
       if (shown && said === all(line) && !want) { linger(line); return }
       want = line; since = since || now; clearTimeout(told)
-      // On the way along a floor nobody's settled until they've been over a window for longer than they were over the last.
+      // On its way along a floor a finger hasn't settled until it's been somewhere for longer than it was at the last.
       if (now - since > LATE) { clearTimeout(timer); show(line) } else soon(Math.min(since + LATE - now, Math.max(pace < 300 ? clamp(pace * 1.6, 150, 260) : SETTLE, held(now))))
     },
     // The finger's gone, so whoever it was on last is the one.

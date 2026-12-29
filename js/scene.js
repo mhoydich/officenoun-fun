@@ -8,15 +8,14 @@ import { bright } from './dance.js'
 import { SCORE } from './sound.js'
 
 const DIM = [124, 132, 164], INKY = [9, 10, 18]
-const COLD = [54, 62, 92]  // what a black pair of glasses is in the dark, or there'd be nothing of them to see
+const COLD = [54, 62, 92]  // black glasses in the dark, or there'd be nothing to see
 const DROP = 150          // how long a coin takes to come down
 export const landing = k => 170 + k * 46
-// When each coin gets to somebody's desk. Nobody can see them on the laptop floor until the lamp's on.
+// When each coin gets to somebody's desk. On the laptop floor there's no seeing them until the lamp's on.
 export const lands = c => { const late = c.room.kind === 'laptop' ? steady('laptop') : 0; return k => late + landing(k) }
 
-// Everybody's gone home, but one in four of them has nodded off at the desk. It's always the same ones, and each
-// has a moment of their own for it. This is how many rows of their eyes the lids have come down over when nobody's
-// been near for this long: two is half shut, and four is asleep.
+// Everybody's gone home, but one in four has nodded off at the desk: always the same ones, each in their own time. This is how
+// many rows their lids have come down when nobody's been near for this long. Two is half shut, and four is asleep.
 const QUIET = 6000, TURNS = 8000
 export function sunk(c, quiet) {
   const t = c.nod === null ? -1 : quiet - QUIET - c.nod * TURNS
@@ -168,7 +167,7 @@ export function makeScene(canvas, rows, bx, shell) {
   }
 }
 
-// Where the two lenses are on everybody, which pair of rims each has, and what a pair looks like with the light off.
+// Where everybody's two lenses are, and what a pair of glasses looks like with the light off.
 const LENS = [[0, 11], [1, 18]]
 function unlit(glasses) {
   const [c, g] = sheet(32, 32); g.drawImage(glasses, 0, 0)

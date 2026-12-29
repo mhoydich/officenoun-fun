@@ -78,7 +78,7 @@ h1 span { display: block; }
 .crowded #out a { display: inline-block; padding: 12px; }
 .up:not(.crowded) #out { --spare: calc(100% - var(--mid) - var(--p) * 86); padding: 0; }
 .up:not(.crowded) #out a { position: absolute; right: max(0px, var(--spare) - 22px); bottom: 100%; height: calc(var(--p) * 25); padding: 6px clamp(0px, var(--spare), 22px) 0 calc(var(--p) * 4); }
-/* On the smallest phones the road isn't as deep as a thumb, so the kerb counts as well, and neither gets in the other's way. */
+/* On the smallest phones the road isn't as deep as a thumb, so the kerb counts as well. */
 @media (max-width: 345px), (max-height: 345px) and (orientation: landscape) {
   #board summary, #out { font-size: 14px; }
   .up:not(.crowded) :is(#board summary, #out a) { height: 44px; padding-top: 12px; }
@@ -208,7 +208,7 @@ dd p.red { margin-top: 8px; }
 .side .snap { padding: 11px; }
 .side .paper { padding-left: max(22px, env(safe-area-inset-left, 0px)); }
 
-/* A wide screen, with sky on both sides. There's air between the words and the building, as long as the big ones still get their four lines. */
+/* A wide screen, with sky on both sides. The words get some air, as long as the big ones keep to four lines. */
 .big #words { --room: calc(50vw - var(--p) * 92); width: max(var(--room) * .85, min(var(--room) - 24px, 22.4vw)); padding: 9vh 0 0 clamp(28px, 4vw, 90px); }
 .big h1 { font-size: clamp(34px, 3.3vw, 64px); text-wrap: balance; }
 .big #words p { font-size: clamp(18px, 1.45vw, 26px); text-wrap: balance; }

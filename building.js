@@ -216,8 +216,8 @@ const spot = (w, e) => ({ x: (e.clientX - shift) / p - bx, y: (e.clientY + scrol
 const onScreen = e => ({ clientX: e.clientX, clientY: e.clientY })
 const slack = e => e.pointerType === 'mouse' ? 1 : 22
 const pressed = () => [...fingers.values()].some(f => !f.mouse)
-// That floor's done, so the next dark one comes to where the finger is, but not until every finger's been up for a bit,
-// and not if they've done anything else by then. The page never rolls back up.
+// That floor's done, so the next dark one comes to where the finger is, once they've all been up for a bit and nobody's
+// done anything else. The page never rolls back up.
 let done = null, rest = 0
 function bringUp() {
   const row = done, next = rows[row.index + 1]
@@ -403,7 +403,7 @@ function route() {
   file.open(c.person)
   bring(c)
 }
-// Rolls the page to somewhere near in exactly this long. Anything further off is just there, or it'd be a lot of bright floors going past.
+// Rolls the page there in exactly this long. If it's more than a screen or so away, it's just there.
 let rolling = 0
 function glide(to, ms) {
   const from = scrollY, t0 = performance.now(), jump = top => scrollTo({ top, behavior: 'instant' })
@@ -412,16 +412,16 @@ function glide(to, ms) {
   const roll = now => { const t = clamp((now - t0) / ms); jump(from + (to - from) * t * t * (3 - 2 * t)); if (t < 1) rolling = requestAnimationFrame(roll) }
   rolling = requestAnimationFrame(roll)
 }
-// Keeps whoever it is in sight, over the top of the paper or beside it. On a phone that's one whole floor, with the concrete round it.
+// Keeps whoever it is in sight, beside the paper or over the top of it. On a phone that's one whole floor.
 function bring(c, now) {
   const { wing, y, tall } = c.row, top = view ? wing.top + (y + tall / 2) * p - innerHeight / 2 : wing.top + (y - (wing === wings[0] ? SLAB : CEILING + 1)) * p
   cancelAnimationFrame(rolling)
   scrollTo({ top: Math.max(0, top), behavior: now ? 'instant' : calmly() })
 }
-// This much of the screen's above the middle of a floor, but there's always some of the building left in the lower half.
+// This much of the screen's above the middle of a floor, and there's always some of the building below it.
 const face = (row, part, behavior) => scrollTo({ top: Math.max(0, Math.min(row.wing.top + (row.y + row.tall / 2) * p - innerHeight * part, wings[1].top + plans.down.tall * p - innerHeight * 0.6)), behavior })
 // Somebody's been sent to a window. It's dark when they get there. Everybody looks round at it, and its light comes on.
-// What it says about them stays for as long as nobody's done anything, and for the first minute the owl leaves them alone.
+// What it says about them stays until somebody does something, and for a minute the owl leaves them alone.
 let stood = 0
 function show(row) { face(row, 0.42, 'instant'); stood = scrollY }
 function arrive(c) {
@@ -493,9 +493,9 @@ function follow() {
 // ---------------------------------------------------------------- eyes
 
 const BEAT = 80, JUMP = 90, STARTLED = 640, BUSY = 2600
-// How far somebody's nodded off. With less motion they're simply awake, and so is anybody you've been sent to.
+// How far somebody's nodded off. With less motion nobody does, and nor does anybody you've been sent to.
 const dozing = (c, now) => c.on || c === guest || still.matches ? 0 : sunk(c, now - c.near)
-// Where somebody's looking, and how far their eyes have shut, in rows. Says whether they're in the middle of a blink.
+// Where somebody's looking, and how many rows their eyes have shut. True in the middle of a blink.
 function eyes(c, now) {
   const beat = beatAt(now), caught = now - c.caught, ago = now - gaze.at
   const dx = gaze.x - (bx + c.x + c.room.nx + 16.5), dy = gaze.y - (c.row.wing.top / p + c.row.y + c.room.ny + 14)

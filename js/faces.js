@@ -88,8 +88,7 @@ export function spread(cents, room) {
   if (row.length) end()
   return { list: out, tall: Math.max(0, y - 3), wide: Math.max(0, ...out.map(q => q.x + q.f.width)) }
 }
-// Once there are wads there's too much for that, so it's all in a heap. The wads are stacked like bricks, and in front of
-// them every row covers most of the one behind it.
+// With wads there's too much for that, so it's a heap. They're stacked like bricks, and every row covers most of the last.
 const size = p => p.wad ? [BILL[0] + 2, BILL[1] + 4] : isNote(p.v) ? BILL : [ACROSS[p.v], ACROSS[p.v]]
 export function heap(cents, room) {
   const all = pieces(cents), wads = all.filter(p => p.wad), loose = all.filter(p => !p.wad), [w, h] = size({ wad: true }), rows = [], list = []

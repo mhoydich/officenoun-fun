@@ -16,7 +16,7 @@ export function makeTin(canvas, ears, still) {
   // The tin's drawn sitting in the ground, because that's how far down we are.
   function draw() {
     const roll = dice(96), [c, k] = sheet(W, H)
-    // It's only a bit rougher than the page around it, and it smooths out before it gets to the edge.
+    // A bit rougher than the page around it, and smooth again by the edge.
     const rough = y => 0.05 * clamp(Math.min(y / (OVER - 6), (H - y) / UNDER))
     k.drawImage(dots(W, H, (x, y) => { const r = roll(), n = rough(y); return [27, 19, 16].map(q => q * (r < n ? 1.4 : r > 1 - n ? 0.7 : 1)) }), 0, 0)
     for (let i = 0; i < W / 7; i++) { const x = roll() * W | 0, y = 8 + roll() * (H - 18) | 0, w = 2 + roll() * 5 | 0; k.fillStyle = '#3a2e2a'; k.fillRect(x, y, w, Math.ceil(w * 0.6)); k.fillStyle = '#4d3f39'; k.fillRect(x, y, w - 1, 1) }
@@ -34,7 +34,7 @@ export function makeTin(canvas, ears, still) {
   }
 
   function lay(cents, wide) {
-    // Its edges are in line with the words over it, wherever there's room for all of them.
+    // In line with the words over it, if there's room.
     const p = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--p')) || 2
     W = canvas.width = wide; tw = Math.min(wide - 8, Math.floor(620 / p)); bx = Math.floor((wide - tw) / 2)
     const s = spread(cents, tw - WALL * 2 - 10)

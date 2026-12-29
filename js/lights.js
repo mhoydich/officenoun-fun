@@ -6,7 +6,7 @@ import { clamp } from './paint.js'
 const ease = t => 1 - (1 - clamp(t)) ** 3
 const settle = (ms, over, by) => ms < 40 ? 0.86 + ms / 40 * (over - 0.86) : over + (1 - over) * ease((ms - 40) / by)
 
-const LAMP = 330            // how long the lamp waits after the laptop
+const LAMP = 330   // how long the lamp waits after the laptop
 const third = own => own > 0.7 ? 340 : own > 0.4 ? 235 : 290   // when a tube catches for good, at its own pace
 const pace = own => 0.8 + own * 0.6
 
