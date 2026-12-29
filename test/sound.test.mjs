@@ -31,12 +31,12 @@ test('the calculator says one thing twice, and it is in the chord on all of his 
 // A sound card that only writes things down.
 function card() {
   globalThis.AudioBuffer ||= class { constructor({ length, numberOfChannels = 1, sampleRate }) { Object.assign(this, { length, numberOfChannels, sampleRate, ch: Array.from({ length: numberOfChannels }, () => new Float32Array(length)) }) } getChannelData(i) { return this.ch[i] } }
-  const played = [], dial = () => ({ value: 1, setValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} })
-  const part = more => ({ connect: to => to, start() {}, stop() {}, ...Object.fromEntries(['gain', 'frequency', 'pan', 'playbackRate', 'threshold', 'knee', 'ratio', 'attack', 'release'].map(k => [k, dial()])), ...more })
+  const played = [], dial = () => ({ value: 1, gone: Infinity, setValueAtTime() {}, setTargetAtTime(to, at) { if (to === 0) this.gone = Math.min(this.gone, at) }, cancelScheduledValues() {} })
+  const part = more => ({ connect(to) { this.next = to; return to }, start() {}, stop() {}, ...Object.fromEntries(['gain', 'frequency', 'pan', 'playbackRate', 'threshold', 'knee', 'ratio', 'attack', 'release'].map(k => [k, dial()])), ...more })
   const ctx = { currentTime: 0, sampleRate: 48000, destination: part() }
   for (const k of ['Gain', 'Convolver', 'DynamicsCompressor', 'WaveShaper', 'BiquadFilter', 'StereoPanner', 'Oscillator']) ctx['create' + k] = () => part()
   ctx.createBuffer = (n, length, sampleRate) => new AudioBuffer({ numberOfChannels: n, length, sampleRate })
-  ctx.createBufferSource = () => { const s = part({ stops: Infinity, start(t) { s.starts = t; played.push(s) }, stop(t) { s.stops = t } }); return s }
+  ctx.createBufferSource = () => { const s = part({ stops: Infinity, letGo() { let p = s, first = Infinity; while (p) { first = Math.min(first, p.gain?.gone ?? Infinity); p = p.next } return first }, start(t) { s.starts = t; played.push(s) }, stop(t) { s.stops = t } }); return s }
   return { ctx, played }
 }
 
@@ -54,8 +54,14 @@ test('every note of the tune is heard, and the last one most of all', () => {
   }
 })
 
-test('the more windows there are at once, the fewer notes are left ringing', () => {
-  const left = gap => { const { ctx, played } = card(), me = makeSound(ctx); for (let i = 0; i < 60; i++) me.note(['14', '9', '4'][i % 3], i % 5, 5, { at: i * gap }); return played.filter(s => s.stops === Infinity && s.starts > 59 * gap - 2.5).length }
-  const [rush, stroll] = [left(0.05), left(0.4)]
-  assert.ok(rush <= 11, `${rush} left ringing in a rush`); assert.ok(stroll >= 5, `only ${stroll} left ringing on a stroll`)
+test('in a rush nobody hangs about, and on a stroll everybody does', () => {
+  // How many notes are still being held when the last of sixty windows goes on, up and down every floor there is.
+  const all = lived.flatMap(({ floor, who }) => who.map((_, i) => [floor, i, who.length])).filter(([f]) => f !== '13')
+  const held = gap => {
+    const { ctx, played } = card(), me = makeSound(ctx), end = 59 * gap
+    for (let i = 0; i < 60; i++) me.note(...all[i % all.length], { at: i * gap })
+    return played.filter(s => s.starts <= end && s.starts > end - 2.5 && Math.min(s.stops, s.letGo()) > end).length
+  }
+  const [rush, stroll] = [held(0.05), held(0.4)]
+  assert.ok(rush <= 7, `${rush} held in a rush`); assert.ok(stroll >= 5, `only ${stroll} held on a stroll`)
 })

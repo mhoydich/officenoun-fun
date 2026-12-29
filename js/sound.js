@@ -48,7 +48,7 @@ function tube() {
   const lit = t => t < 0.05 ? 1 : t < 0.16 ? 0 : t < 0.2 ? 0.8 : t < 0.34 ? 0 : Math.min(1, (t - 0.34) / 0.03) * (t < 0.66 ? 1 : 0.22 + 0.78 * Math.exp(-(t - 0.66) * 14)) * Math.exp(-Math.max(0, t - 0.66) * 1.9)
   let a = 0, held = 0
   for (let i = 0; i < n; i++) {
-    let v = 0; for (let k = 1; k < 13; k++) v += Math.sin(k * w * i + k * k) / k ** 1.05
+    let v = 0; for (let k = 2; k < 13; k++) v += Math.sin(k * w * i + k * k) / k ** 0.9
     a += (lit(i / rate) - a) * 0.012; held += (roll() * 2 - 1 - held) * 0.2
     d[i] = (v * 0.28 + held * 0.16) * a
   }
@@ -73,14 +73,11 @@ function knock({ hits, rings, noise, dull = 0.4, long }) {
 
 // ---- the box of things to hit ----
 const roll = dice(1962), panes = new Map(), kits = new Map()
-// A wall switch: the spring gives, and then it snaps over.
-const rocker = low => () => ({ long: 0.08, dull: 0.75, hits: [[0, 0.42 + roll() * 0.2], [0.0105 + roll() * 0.007, 1]], rings: [[1560 * low, 0.7, 0.0042], [2880 * low, 0.75, 0.0026], [4300 * low, 0.4, 0.0015], [690 * low, 0.5, 0.0068], [330 * low, 0.3, 0.008]], noise: [1.2, 0.0009] })
+const wood = low => () => ({ long: 0.085, dull: 0.55, hits: [[0, 0.5 + roll() * 0.25], [0.0085 + roll() * 0.0065, 1]], rings: [[640 * low, 0.8, 0.0062], [1210 * low, 0.62, 0.0044], [2380 * low, 0.36, 0.0024], [310 * low, 0.5, 0.008]], noise: [1.1, 0.0011] })
 const metal = (f, life) => () => ({ long: 0.3, dull: 0.8, hits: [[0, 1], [0.021 + roll() * 0.012, 0.36], [0.047 + roll() * 0.02, 0.14]], rings: [[f, 1, life], [f * 1.62, 0.62, life * 0.7], [f * 2.31, 0.34, life * 0.42]], noise: [0.25, 0.0008] })
 // What it's called, how many different ones there are, and how to make one.
 const BOX = {
-  on: [14, rocker(1)], off: [8, rocker(0.8)],
-  // The guard does it with his whole hand.
-  deep: [6, () => ({ long: 0.2, dull: 0.3, hits: [[0, 0.45], [0.014 + roll() * 0.006, 1]], rings: [[168, 1, 0.026], [94, 0.9, 0.042], [410, 0.45, 0.009], [1480, 0.6, 0.0042], [2760, 0.55, 0.0028]], noise: [1, 0.0014] })],
+  on: [14, wood(1)], off: [8, wood(0.78)], deep: [6, wood(0.56)],
   c25: [4, metal(3150, 0.05)], c10: [4, metal(5150, 0.036)], c5: [4, metal(3700, 0.03)], c1: [4, metal(4250, 0.017)],
   note: [5, () => ({ long: 0.09, dull: 0.2, hits: [[0, 0.6], [0.012 + roll() * 0.01, 1]], rings: [], noise: [1, 0.009] })],
   wad: [4, () => ({ long: 0.12, dull: 0.12, hits: [[0, 1]], rings: [[132, 1, 0.02], [205, 0.5, 0.014]], noise: [0.9, 0.006] })],
@@ -153,7 +150,7 @@ export function makeSound(ctx, { to = ctx.destination, loud = 0.75 } = {}) {
 
   // One pane of glass. Whatever would rub up against it lets go first.
   function ring(midi, at, { gain = 0.13, pan = 0, old = 0, room = 0.55, cents = 0, tune = false } = {}) {
-    const busy = tune ? 0 : rush(at), most = tune ? 24 : busy > 2 ? 10 : 18
+    const busy = tune ? 0 : rush(at), most = tune ? 24 : 22
     for (let i = ringing.length - 1; i >= 0; i--) {
       const v = ringing[i], gap = Math.abs(v.midi - midi)
       if (v.until < at) { ringing.splice(i, 1); continue }
@@ -162,23 +159,24 @@ export function makeSound(ctx, { to = ctx.destination, loud = 0.75 } = {}) {
     }
     const near = Math.round(midi / PANE) * PANE
     const v = play(pane(near), at, { gain, rate: 2 ** ((midi - near) / 12 + (cents + (roll() - 0.5) * 3) / 1200), pan, room, tone: old ? 2400 : midi > 78 && busy > 1 ? Math.max(4200, 9000 - (busy - 1) * 1600) : 0 })
+    if (busy > 1.5) v.g.gain.setTargetAtTime(0, at + 0.35, 0.3)   // in a rush nobody hangs about
     ringing.push({ ...v, midi, at, until: at + 3 })
     return v
   }
 
   // The more there is going on, the softer each one is.
-  function polite(at) { crowd = crowd * Math.exp(-Math.max(0, at - crowdAt) / 0.5) + 1; crowdAt = at; return 1 / Math.sqrt(1 + crowd * 0.2) }
+  function polite(at) { crowd = crowd * Math.exp(-Math.max(0, at - crowdAt) / 0.5) + 1; crowdAt = at; return 1 / Math.sqrt(1 + crowd * 0.18) }
 
   const me = {
     ctx, out,
     // The switch going over. on is the light, not the lever.
     click(on, at = ctx.currentTime, { pan = 0, gain = 1, deep = false } = {}) {
-      play(pick(deep ? 'deep' : on ? 'on' : 'off'), at, { gain: gain * (deep ? 0.34 : 0.13) * (0.82 + roll() * 0.36), rate: 0.93 + roll() * 0.14, pan, room: deep ? 0.35 : 0.12 })
+      play(pick(deep ? 'deep' : on ? 'on' : 'off'), at, { gain: gain * (deep ? 0.17 : 0.14) * (0.82 + roll() * 0.36), rate: 0.93 + roll() * 0.14, pan, room: 0.12 })
     },
     // Somebody's window. place counts from the left. soft is for one that was already lit.
     note(floor, place, count, { at = ctx.currentTime, pan = 0, soft = false } = {}) {
       const chord = CHORDS[floor]; if (!chord) return
-      const base = (soft ? 0.075 : 0.115) * polite(at) * (0.9 + roll() * 0.2), old = floor[0] === 'B'
+      const base = (soft ? 0.072 : 0.108) * polite(at) * (0.9 + roll() * 0.2), old = floor[0] === 'B'
       if (floor === '13') {
         if (!soft) play(hum ||= tube(), at, { gain: 0.02, pan, room: 0.3, tone: 1900 })
         const late = soft ? 0 : 0.34, v = ring(chord[0], at + late, { gain: base * 0.72, pan, cents: -38 }); wobble(v, at + late, base * 0.17); return
@@ -193,9 +191,10 @@ export function makeSound(ctx, { to = ctx.destination, loud = 0.75 } = {}) {
     beeps(at = ctx.currentTime, { pan = 0 } = {}) { keys ||= BEEPS.map(beep); keys.forEach((b, i) => play(b, at + 0.3 + i * 0.13, { gain: 0.024, pan, room: 0.08 })) },
     // Change landing. v is what it's worth, in cents.
     coin(v, at, { pan = 0, gain = 1 } = {}) {
+      const busy = rush(Math.min(at, ctx.currentTime))
       if (v >= 10000 && gain > 1) play(pick('wad'), at, { gain: 0.12, pan, rate: 0.9 + roll() * 0.2 })
       else if (v >= 100) play(pick('note'), at, { gain: 0.035 * gain, pan, rate: 0.85 + roll() * 0.3 })
-      else play(pick('c' + v), at, { gain: 0.048 * { 25: 1, 10: 0.8, 5: 0.85, 1: 0.8 }[v] * gain * (0.75 + roll() * 0.5), rate: 0.96 + roll() * 0.08, pan, room: 0.25 })
+      else play(pick('c' + v), at, { gain: 0.048 / (1 + busy * 0.2) * { 25: 1, 10: 0.8, 5: 0.85, 1: 0.8 }[v] * gain * (0.75 + roll() * 0.5), rate: 0.96 + roll() * 0.08, pan, room: 0.25 })
     },
     thud(at = ctx.currentTime, { pan = 0 } = {}) { play(pick('thud'), at, { gain: 0.24, pan, room: 0.7 }); play(pick('bolt'), at, { gain: 0.045, pan, room: 0.7 }) },
     paper(at = ctx.currentTime) { play(pick('sheet'), at, { gain: 0.04, room: 0.2, tone: 5200 }) },
