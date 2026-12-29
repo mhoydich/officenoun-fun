@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, extname, join, normalize } from 'node:path'
 import { OFFICE } from '../tools/read.mjs'
@@ -45,8 +45,42 @@ test('none of the words we never use, anywhere but in a coin\'s own name or line
   for (const f of ['README.md', 'LICENCES.md']) assert.doesNotMatch(open(f), NEVER, f)
 })
 
+// A few coins can't do without one of them. It's in their name, or it's what they say about themselves.
+const THEIRS = { TEAMMOON: ['moon'], TEAMOO: ['moon'], '不包涨': ['guarantee', 'guaranteed'], KUDOS: ['earned'] }
+
+test('nor in a name or a line, but for the few we know about', () => {
+  for (const c of staff) {
+    const found = [c.name, c.say, c.line].flatMap(text => (text || '').match(new RegExp(NEVER, 'gi')) || [])
+    assert.deepEqual([...new Set(found)].sort(), THEIRS[c.id] || [], c.id)
+  }
+})
+
 test('nobody shouts, on the page or in its scripts', () => {
   assert.deepEqual(words.filter(([, w]) => /[a-z]!|[\u2013\u2014]|\p{Extended_Pictographic}/iu.test(w)), [])
+  for (const [f, p] of Object.entries(pages)) assert.deepEqual(p.words.filter(w => /[A-Z]/.test(w)), [], f)
+})
+
+// Some coins are in storage, and we don't say which. That goes for this file too, so the list isn't here.
+// Whoever has it can check that nothing in this folder names one of them:
+//   STORED=some/list.txt node --test "test/*.test.mjs"
+// One name to a line. It's found in any kind of letters, and inside longer words. With = in front it's only
+// found on its own and written just like that, and with - in front it's something to pass over.
+test('the ones in storage are not named in any file here, or in the name of one', { skip: !process.env.STORED && 'only for whoever has the list' }, () => {
+  const lines = readFileSync(process.env.STORED, 'utf8').split('\n').map(line => line.trim()).filter(Boolean)
+  const after = mark => lines.filter(line => line[0] === mark).map(line => line.slice(1))
+  const exact = after('='), names = lines.filter(line => !'=-'.includes(line[0])).map(name => name.toLowerCase())
+  assert.equal(names.length + exact.length, list.storage)
+  const everything = (folder = '') => readdirSync(join(ROOT, folder), { withFileTypes: true }).filter(f => f.name !== '.git')
+    .flatMap(f => f.isDirectory() ? everything(join(folder, f.name)) : [join(folder, f.name)])
+  let read = 0
+  for (const f of everything()) {
+    let text = f + '\n' + readFileSync(join(ROOT, f), 'latin1').replace(/base64,[\w+/=]+/g, '')
+    for (const skip of after('-')) text = text.replaceAll(skip, ' ')
+    const small = text.toLowerCase(), words = new Set(text.match(/[A-Za-z0-9]+/g))
+    assert.ok(!names.some(name => small.includes(name)) && !exact.some(name => words.has(name)), `${f} names one of them`)
+    read++
+  }
+  assert.ok(read > 100)
 })
 
 test('the page counts what the list counts', () => {
@@ -60,6 +94,11 @@ test('what has to be said is said, in ordinary words on the page itself', () => 
   const text = pages['index.html'].words.join('\n').toLowerCase()
   for (const said of ['we made every coin in here', 'some of the trades are ours', 'they promise nothing', 'you could lose everything you put in', "isn't advice", 'grown-ups', 'ai agents']) assert.ok(text.includes(said), said)
   assert.match(text, /a wallet that isn't the office's traded that coin in the last day/)
+  // Two kinds of light are on when somebody gets here and don't mean that, so the page owns up to both.
+  assert.match(text, /if somebody sent you to one window, that one's on/)
+  assert.match(text, /we've put every light on for you. they're all just lights/)
+  assert.match(text, /all the times are el segundo time/)
+  assert.doesNotMatch(text, /nobody's counting/) // whoever puts the page up keeps a note of who asked for it
   assert.ok(Object.values(scripts).some(s => s.includes('ours is the one at this address, all of it.')))
   for (const c of staff.filter(c => c.note)) assert.ok(text.includes(`${c.line} ${c.note}`), c.id)
 })
