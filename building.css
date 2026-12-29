@@ -62,7 +62,7 @@ h1 span { display: block; }
 .floor button { position: absolute; touch-action: pan-y; outline-offset: -2px; scroll-margin: 110px 0 130px; }
 #read-board { position: absolute; }
 #says { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; white-space: nowrap; background: var(--cream); color: var(--ink); font-size: 15px; line-height: 1.2; padding: 4px 9px 6px; }
-#says::after { content: ""; position: absolute; left: 50%; top: 100%; width: calc(var(--p) * 3); height: var(--p); background: var(--cream); box-shadow: 0 var(--p) 0 calc(var(--p) * -1) var(--cream), 0 calc(var(--p) * 1) 0 calc(var(--p) * -1) var(--cream); margin-left: calc(var(--p) * -1.5); }
+#says::after { content: ""; position: absolute; left: 50%; top: 100%; width: calc(var(--p) * 3); height: calc(var(--p) * 2); margin-left: calc(var(--p) * -1.5); background: var(--cream); clip-path: polygon(0 0, 100% 0, 100% 50%, 66.7% 50%, 66.7% 100%, 33.3% 100%, 33.3% 50%, 0 50%); }
 .year { position: absolute; font-size: 13px; color: #cbc4ce; white-space: nowrap; pointer-events: none; }
 .door span { position: absolute; left: 50%; top: 84%; transform: translate(-50%, -50%) rotate(-2deg); background: var(--cream); color: var(--ink); font-size: 13px; line-height: 1.15; padding: 2px 7px 4px; white-space: nowrap; }
 
@@ -74,8 +74,17 @@ h1 span { display: block; }
 .up:not(.crowded) #board summary { position: absolute; left: calc(var(--mid) - var(--p) * 82 - 22px); bottom: 100%; height: calc(var(--p) * 25); padding: 6px 22px 0; }
 /* And this is under the front desk, where you'd ask. */
 #out { font-size: 15px; line-height: 1.4; text-align: center; padding: 0 22px 34px; color: var(--soft); }
+.crowded #out { padding-bottom: 20px; }
+.crowded #out a { display: inline-block; padding: 12px; }
 .up:not(.crowded) #out { --spare: calc(100% - var(--mid) - var(--p) * 86); padding: 0; }
 .up:not(.crowded) #out a { position: absolute; right: max(0px, var(--spare) - 22px); bottom: 100%; height: calc(var(--p) * 25); padding: 6px clamp(0px, var(--spare), 22px) 0 calc(var(--p) * 4); }
+/* On the smallest phones the road isn't as deep as a thumb, so the kerb counts as well, and neither gets in the other's way. */
+@media (max-width: 345px), (max-height: 345px) and (orientation: landscape) {
+  #board summary, #out { font-size: 14px; }
+  .up:not(.crowded) :is(#board summary, #out a) { height: 44px; padding-top: 12px; }
+  .up:not(.crowded) #board summary { padding-right: 14px; }
+  .up:not(.crowded) #out a { padding-left: 14px; }
+}
 .felt { max-width: 720px; margin: 0 auto; padding: 10px 22px 40px; }
 .felt h3 { font-size: 15px; color: #e2b765; margin: 26px 0 4px; }
 .felt ul { list-style: none; margin: 0; padding: 0; }
@@ -99,10 +108,11 @@ h1 span { display: block; }
 #cash > :not(canvas) { max-width: 664px; }
 #cash h2, #print h2 { font-size: 30px; line-height: 1.1; letter-spacing: -.01em; }
 #cash h2 { padding: 34px 22px 0; }
-#tin-says { padding: 8px 22px 18px; }
+#tin-says { position: relative; padding: 8px 22px 18px; }
 #tin-says p { font-size: 19px; line-height: 1.32; margin-top: 8px; text-wrap: balance; }
 #tin-says p:not(:first-child) { font-size: 16px; color: var(--soft); }
-#tin { touch-action: pan-y; cursor: grab; }
+/* The dirt over it begins behind the last of the words. */
+#tin { margin-top: calc(var(--p) * -12); touch-action: pan-y; cursor: grab; }
 #tin:active { cursor: grabbing; }
 #print { background: var(--earth); box-shadow: 0 2px var(--earth); padding: 34px 22px calc(150px + env(safe-area-inset-bottom)); }
 #print p { font-size: 21px; line-height: 1.34; margin-top: 16px; text-wrap: pretty; }
@@ -198,8 +208,8 @@ dd p.red { margin-top: 8px; }
 .side .snap { padding: 11px; }
 .side .paper { padding-left: max(22px, env(safe-area-inset-left, 0px)); }
 
-/* A wide screen, with sky on both sides. */
-.big #words { width: calc(50vw - var(--p) * 92 - 24px); padding: 9vh 0 0 clamp(28px, 4vw, 90px); }
+/* A wide screen, with sky on both sides. There's air between the words and the building, as long as the big ones still get their four lines. */
+.big #words { --room: calc(50vw - var(--p) * 92); width: max(var(--room) * .85, min(var(--room) - 24px, 22.4vw)); padding: 9vh 0 0 clamp(28px, 4vw, 90px); }
 .big h1 { font-size: clamp(34px, 3.3vw, 64px); text-wrap: balance; }
 .big #words p { font-size: clamp(18px, 1.45vw, 26px); text-wrap: balance; }
 .big #words .plain { font-size: clamp(15px, 1.05vw, 19px); }
