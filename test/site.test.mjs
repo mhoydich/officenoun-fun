@@ -107,6 +107,8 @@ test('it opens with who we are, and ends on the one thing there is to do', () =>
     'run your finger along a dark floor.',
   ])
   assert.match(top, /run your <span id="with">finger<\/span> along/) // whoever has a mouse is told to use that
+  // Without scripts there's only a picture with every light on, and without the staff list there's no building, so it isn't said.
+  for (const rule of ['@media (scripting: none) { #words .do { display: none; } }', ':root.plain:not(.up) #words .do { display: none; }']) assert.ok(open('building.css').includes(rule), rule)
   // It says who we are wherever somebody might meet the page before they've opened it.
   const about = pages['index.html'].tags.filter(t => t.tag === 'meta' && /description$/.test(t.name || t.property || '')).map(t => t.content)
   assert.equal(about.length, 3)
