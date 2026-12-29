@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// What goes on the site: everything in here except the workshop.
+// What goes on the site: everything in here except the workshop and the notes about it.
 //
 //   node tools/pack.mjs some/new/folder     copies the site there, ready to be put up
 
@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const ROOT = fileURLToPath(new URL('../', import.meta.url))
-const WORKSHOP = ['tools', 'test']
+const WORKSHOP = ['tools', 'test', 'README.md', 'LICENCES.md']
 
 // Every file on the site, as a path from the top. Anything starting with a dot stays home too.
 export function published(folder = '') {

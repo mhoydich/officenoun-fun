@@ -1,0 +1,165 @@
+// Everything that's published, page and all: the words, what it loads, where it points, and what it weighs.
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, extname, join, normalize } from 'node:path'
+import { OFFICE } from '../tools/read.mjs'
+import { ROOT, published } from '../tools/pack.mjs'
+import { inPage, inScript, inStyle } from './words.mjs'
+
+const open = path => readFileSync(join(ROOT, path), 'utf8')
+const files = published(), ofKind = (...kinds) => files.filter(f => kinds.includes(extname(f)))
+const list = JSON.parse(open('data/staff.json')), { staff } = list
+
+// Every page, with its own styles and scripts pulled out of it.
+const pages = Object.fromEntries(ofKind('.html').map(f => [f, inPage(open(f))]))
+const scripts = { ...Object.fromEntries(ofKind('.js', '.mjs').map(f => [f, open(f)])), ...Object.fromEntries(Object.entries(pages).map(([f, p]) => [f, p.scripts.join('\n')])) }
+const styles = { ...Object.fromEntries(ofKind('.css').map(f => [f, open(f)])), ...Object.fromEntries(Object.entries(pages).map(([f, p]) => [f, p.styles.join('\n')])) }
+
+// All of the words anybody could read or hear, except for the coins' own names and lines. In a script
+// that's anything in quotes with a space in it.
+const own = staff.flatMap(c => [c.line, c.name, c.say, c.ticker]).filter(Boolean).sort((a, b) => b.length - a.length)
+const words = [
+  ...Object.entries(pages).flatMap(([f, p]) => p.words.map(w => [f, w])),
+  ...Object.entries(scripts).flatMap(([f, s]) => inScript(s).filter(w => /\S\s+\S/.test(w)).map(w => [f, w])),
+  ...Object.entries(styles).flatMap(([f, s]) => inStyle(s).map(w => [f, w])),
+  ...[...list.floors.map(f => f.name), ...staff.map(c => c.note).filter(Boolean)].map(w => ['data/staff.json', w]),
+].map(([f, w]) => [f, own.reduce((left, mine) => left.replaceAll(mine, ' '), w)])
+
+test('the workshop stays home', () => {
+  assert.ok(files.includes('index.html') && files.includes('404.html') && files.includes('data/staff.json') && files.includes('data/now.json'))
+  assert.deepEqual(files.filter(f => /^(tools|test)\/|(^|\/)\.|\.md$|~$/.test(f)), [])
+})
+
+// ---------------------------------------------------------------- words
+
+const NEVER = /\b(moon\w*|100x|guarantee\w*|undervalued|gems?|early|yields?|earn(s|ed|ing|ings)?|rewards?|passive|gm|hodl|market cap|fully diluted)\b|don.?t miss|buy now|to a billion/i
+
+test('none of the words we never use, anywhere but in a coin\'s own name or line', () => {
+  assert.ok(words.length > 150)
+  assert.deepEqual(words.filter(([, w]) => NEVER.test(w)), [])
+  for (const f of ['README.md', 'LICENCES.md']) assert.doesNotMatch(open(f), NEVER, f)
+})
+
+test('nobody shouts, on the page or in its scripts', () => {
+  assert.deepEqual(words.filter(([, w]) => /[a-z]!|[\u2013\u2014]|\p{Extended_Pictographic}/iu.test(w)), [])
+})
+
+test('the page counts what the list counts', () => {
+  const text = pages['index.html'].words.join('\n')
+  for (const said of [`${list.made} coins since 2019, that we can find`, `${list.storage} more are in storage.`]) assert.ok(text.includes(said), said)
+  for (const [, n] of text.matchAll(/(\d+) more (are|in)/g)) assert.equal(+n, list.storage)
+  for (const [, n] of text.matchAll(/made (\d+) coins/g)) assert.equal(+n, list.made)
+})
+
+test('what has to be said is said, in ordinary words on the page itself', () => {
+  const text = pages['index.html'].words.join('\n').toLowerCase()
+  for (const said of ['we made every coin in here', 'some of the trades are ours', 'they promise nothing', 'you could lose everything you put in', "isn't advice", 'grown-ups', 'ai agents']) assert.ok(text.includes(said), said)
+  assert.match(text, /a wallet that isn't the office's traded that coin in the last day/)
+  assert.ok(Object.values(scripts).some(s => s.includes('ours is the one at this address, all of it.')))
+  for (const c of staff.filter(c => c.note)) assert.ok(text.includes(`${c.line} ${c.note}`), c.id)
+})
+
+test('the directory board says what the staff list says', t => {
+  // Writes the board again in a folder of its own, and nothing should change. If this fails: node tools/board.mjs
+  const folder = mkdtempSync(join(tmpdir(), 'board-'))
+  t.after(() => rmSync(folder, { recursive: true }))
+  for (const f of ['index.html', 'data/staff.json', 'tools/board.mjs']) cpSync(join(ROOT, f), join(folder, f))
+  execFileSync(process.execPath, [join(folder, 'tools/board.mjs')])
+  assert.ok(readFileSync(join(folder, 'index.html'), 'utf8') === open('index.html'), 'index.html and data/staff.json disagree. run node tools/board.mjs')
+})
+
+// ---------------------------------------------------------------- what it loads, and where it points
+
+const HOME = 'https://officenoun.fun/'
+const inside = (from, path) => files.includes(normalize(join(dirname(from), decodeURI(path.split(/[?#]/)[0]))))
+
+test('nothing is loaded from anywhere but here, and everything it asks for is there', () => {
+  let asked = 0
+  const check = (from, path) => {
+    if (path.startsWith('data:') || path.startsWith('#')) return
+    asked++
+    assert.doesNotMatch(path, /^([a-z][\w+.-]*:|\/)/i, `${from} asks for ${path}`) // no other server, and nothing that only works at one address
+    assert.ok(inside(from, path), `${from} asks for ${path}, which isn't there`)
+  }
+  for (const [f, p] of Object.entries(pages)) for (const t of p.tags) {
+    if (t.tag === 'base') assert.fail(`${f} has a base`)
+    if (['iframe', 'object', 'embed', 'applet', 'form'].includes(t.tag)) assert.fail(`${f} has a ${t.tag}`)
+    if (t['http-equiv']?.toLowerCase() === 'refresh') assert.fail(`${f} sends people somewhere else`)
+    if (t.tag === 'link' && t.rel === 'canonical') { assert.equal(t.href, HOME); continue }
+    for (const key of ['src', 'poster', 'data', 'background', ...(t.tag === 'a' || t.tag === 'area' ? [] : ['href', 'xlink:href'])]) if (t[key]) check(f, t[key])
+    for (const key of ['srcset', 'imagesrcset']) if (t[key]) for (const one of t[key].split(',')) check(f, one.trim().split(/\s/)[0])
+    assert.ok(!('ping' in t), f)
+  }
+  for (const [f, s] of Object.entries(styles)) {
+    assert.doesNotMatch(s, /@import/, f)
+    for (const [, , path] of s.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/g)) check(f, path)
+  }
+  for (const [f, s] of Object.entries(scripts)) {
+    for (const [, , path] of s.matchAll(/\b(?:from|import)\s*\(?\s*(["'])(.*?)\1/g)) check(f, path)
+    for (const text of inScript(s)) {
+      assert.doesNotMatch(text, /^(\w+:)?\/\/(?!officenoun\.fun\/|www\.w3\.org\/)/i, `${f} knows another address: ${text}`)
+      if (/^[\w./-]+\.(json|png|webp|css|woff2)$/.test(text)) check('index.html', text)
+    }
+  }
+  assert.ok(asked > 80)
+})
+
+test('the pages forbid it too, in case a script ever forgets', () => {
+  const policy = f => pages[f].tags.find(t => t['http-equiv'] === 'Content-Security-Policy')?.content || ''
+  for (const f of ['index.html', '404.html']) {
+    assert.match(policy(f), /default-src 'none'/, f)
+    assert.doesNotMatch(policy(f), /https?:|\*|unsafe/, f)
+  }
+  // The other page is all in one piece, so its policy has the fingerprints of its own style and script.
+  for (const part of [...pages['404.html'].styles, ...pages['404.html'].scripts]) {
+    assert.ok(policy('404.html').includes(`'sha256-${createHash('sha256').update(part).digest('base64')}'`), "404.html was changed, so the fingerprints at its top have to change too")
+  }
+})
+
+test('links go out over https, and the ones to coins are in the staff list only', () => {
+  for (const [f, p] of Object.entries(pages)) for (const t of p.tags.filter(t => t.tag === 'a' && t.href)) {
+    if (f === '404.html' && t.href === '/') continue // this page can turn up at any depth, so it can't say where home is any other way
+    assert.match(t.href, /^(#|https:\/\/)/, `${f} links to ${t.href}`)
+    if (t.href.startsWith('#') && t.href.length > 1) { const to = decodeURIComponent(t.href.slice(1)); assert.ok(staff.some(c => c.id === to) || p.tags.some(o => o.id === to), t.href) }
+  }
+})
+
+test('no pictures talk about places other than ours when the page is shared', () => {
+  for (const t of pages['index.html'].tags.filter(t => t.tag === 'meta' && /^(og|twitter):(image|url)$/.test(t.property || t.name || ''))) {
+    assert.ok(t.content.startsWith(HOME), t.content)
+    if (t.content !== HOME) assert.ok(files.includes(t.content.slice(HOME.length)), t.content)
+  }
+})
+
+// ---------------------------------------------------------------- addresses
+
+test('no wallets, no mail and no names with an @ on the site', () => {
+  const ours = new Set(staff.map(c => c.address))
+  for (const f of ofKind('.html', '.css', '.js', '.json', '.txt')) {
+    const text = open(f).replace(/base64,[\w+/=]+|sha256-[\w+/=]+/g, '')
+    for (const [found] of text.matchAll(/\b(0x[0-9a-fA-F]{40}|(tz[1-4]|KT1)[1-9A-HJ-NP-Za-km-z]{33}|[1-9A-HJ-NP-Za-km-z]{32,44})\b/g)) assert.ok(ours.has(found), `${f} has ${found} in it`)
+    assert.doesNotMatch(text, /[\w.+-]+@[\w-]+\.\w/, f)
+  }
+  assert.deepEqual(words.filter(([, w]) => /(^|\s)@\w/.test(w)), [])
+  // The office's wallet is in the one tool that needs it to tell our trades from other people's.
+  for (const f of files) assert.ok(!readFileSync(join(ROOT, f)).includes(OFFICE), f)
+})
+
+// ---------------------------------------------------------------- weight
+
+test('light enough for a phone', () => {
+  // Everything that's fetched before anybody opens a file. Fonts aren't counted.
+  const first = files.filter(f => !/^(fonts|art\/files)\/|^(404\.html|share\.png|robots\.txt)$/.test(f))
+  const weight = first.reduce((sum, f) => sum + statSync(join(ROOT, f)).size, 0)
+  assert.ok(weight < 350000, `${Math.round(weight / 1000)} kB`)
+})
+
+test('the licence travels with the letters', () => {
+  if (files.some(f => /jost.*\.woff2$/i.test(f))) assert.ok(files.some(f => /^fonts\/.*(licen[cs]e|ofl)/i.test(f)))
+  assert.ok(existsSync(join(ROOT, 'LICENCES.md')))
+})
