@@ -37,7 +37,7 @@ for (const c of staff.staff) {
   })
 
   test(`${c.id} is left alone when something's off`, () => {
-    for (const part of ['mint', 'curve', 'vault', 'solVault']) if (place[part]) {
+    for (const part of ['mint', 'curve', 'vault', 'ours', 'solVault']) if (place[part]) {
       const gone = accounts(), swapped = accounts()
       gone[place[part]] = null; swapped[place[part]] = { ...swapped[place[part]], owner: PROGRAM.orca }
       assert.throws(() => whatsInIt(place, gone), undefined, `no ${part}`)
@@ -51,11 +51,11 @@ for (const c of staff.staff) {
   })
 }
 
-test("when the office has never had an account for a coin, it holds none, and that isn't a mistake", () => {
-  const c = staff.staff.find(s => s.id === 'REPLYALL'), place = placeOf(c, OFFICE), got = accounts()
-  got[place.ours] = null
-  assert.equal(whatsInIt(place, accounts()).others, 0)
-  assert.ok(whatsInIt(place, got).others > 0.0004)
+test("nobody else has any means nobody, down to a millionth of a coin", () => {
+  const place = placeOf(staff.staff.find(s => s.id === 'REPLYALL'), OFFICE), got = accounts()
+  assert.equal(whatsInIt(place, got).others, 0)
+  put(got, place.vault, 64, bytes(got[place.vault]).readBigUInt64LE(64) - 1n)
+  assert.ok(whatsInIt(place, got).others > 0)
 })
 
 test('a coin that has left its curve says so', () => {

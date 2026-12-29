@@ -126,10 +126,10 @@ function open(account, program, name) {
 // How many of a coin exist, in millionths.
 const supplyOf = (account, kind) => u64(open(account, kind, 'mint'), 36)
 
-// How many a token account holds. An account that isn't there holds nothing, which is a real answer:
-// the reader said it isn't there. A reader that can't answer throws long before this.
+// How many a token account holds. All of the ones we ask about are there, the office's own as well, because
+// it holds some of every coin in the building. So if one's missing, something's wrong with the answer.
+// Taking it for a zero would make all of the office's coins look like somebody else's.
 function holds(account, kind, mint) {
-  if (!account) return 0
   const b = open(account, kind, 'token account')
   if (key(b, 0) !== mint) throw new Error('that token account is for another coin')
   return u64(b, 64)
@@ -142,7 +142,6 @@ export function whatsInIt(place, got) {
   const supply = supplyOf(got[place.mint], kind)
   const inCurve = holds(got[place.vault], kind, place.mint)
   const ours = holds(got[place.ours], kind, place.mint)
-  if (!got[place.vault]) throw new Error("the curve's own coins aren't there")
   let lamports
   if (place.type === 'pump') {
     // A pump.fun curve starts out with pretend SOL in it, to set the first price. We only count the
@@ -161,13 +160,14 @@ export function whatsInIt(place, got) {
     const b = open(got[place.curve], PROGRAM.pumpswap, 'Pool')
     if (key(b, 43) !== place.mint || key(b, 75) !== SOL) throw new Error('that pool is for another pair')
     if (key(b, 139) !== place.vault || key(b, 171) !== place.solVault) throw new Error('that pool keeps its money somewhere else')
-    if (!got[place.solVault]) throw new Error("the pool's SOL isn't there")
     const waiting = b.length >= 287 ? u64(b, 271) + u64(b, 279) : 0
     lamports = holds(got[place.solVault], PROGRAM.token, SOL) - waiting
   }
   const elsewhere = supply - inCurve - ours
   if (lamports < 0 || supply <= 0 || elsewhere < 0) throw new Error("the numbers don't add up")
-  return { sol: lamports / 1e9, others: Math.round(elsewhere / supply * 1e9) / 1e9, coins: inCurve }
+  // Nobody's last crumb gets rounded away. When the page says nobody else has any, that has to mean nobody.
+  const others = elsewhere && Math.max(1, Math.round(elsewhere / supply * 1e9)) / 1e9
+  return { sol: lamports / 1e9, others, coins: inCurve }
 }
 
 export const clockIn = got => Number(open(got[CLOCK], 'Sysvar1111111111111111111111111111111111111', 'mint').readBigInt64LE(32))

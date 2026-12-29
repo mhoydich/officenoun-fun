@@ -192,6 +192,18 @@ test('half of the questions fail, and nothing comes out wrong', async () => {
   assert.ok(fresh > 100 && kept > 10, `${fresh} new and ${kept} kept, so this proved nothing`)
 })
 
+test('accounts go missing from the answers, and nobody is given coins that are not theirs', async () => {
+  let fresh = 0
+  for (let seed = 1; seed <= 40; seed++) {
+    const { chain, first } = await started(), roll = dice(seed)
+    chain.at(chain.now + HOUR).move('REPLYALL', { coins: 1000, sol: 0.001 })
+    const change = got => { for (const a in got) if (a !== CLOCK && roll() < 0.2) got[a] = null; return got }
+    const { now } = await take(chain, first, [chain.server({ change })])
+    for (const id of IDS) { const is = now.coins[id].read === iso(chain.now); fresh += is; assert.deepEqual(now.coins[id], is ? chain.truth(id) : first.coins[id], id) }
+  }
+  assert.ok(fresh > 40 && fresh < 300)
+})
+
 test('the trades of one coin cannot be looked up, so it keeps all of its old numbers', async () => {
   const { chain, first } = await started()
   chain.at(chain.now + 1800).move('REPLYALL', { coins: 700, sol: 0.0001 })
