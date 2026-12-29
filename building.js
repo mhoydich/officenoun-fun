@@ -553,7 +553,8 @@ function frame(now) {
   fittings(now, beat)
   follow()
   if (across.moving) { rise(); busy = true }
-  if (now > skyDue) { skyDue = now + 90; sky.draw(clock, still.matches) }
+  // There's no sky to be seen from any further down than the street.
+  if (now > skyDue && (across.busy || wings[0].top + plans.up.ground * p > scrollY)) { skyDue = now + 90; sky.draw(clock, still.matches) }
   if (busy || now - gaze.at < 200) raf = requestAnimationFrame(frame)
   else { clearTimeout(nap); nap = later(wake, walking || blinking ? 34 : 90) }
 }
