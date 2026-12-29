@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { centsOf, change, together } from '../js/money.js'
-import { counted, inIt, joke, promise, read, readAt, sending, subtitle, wentOut } from '../js/words.js'
+import { cash, clock, counted, day, inIt, joke, onDesk, promise, read, readAt, sending, subtitle, wentOut } from '../js/words.js'
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const { staff } = json('../data/staff.json'), now = json('../data/now.json')
@@ -57,6 +57,23 @@ test('everybody says who they are once', () => {
   assert.equal(joke(find('MODEL')), 'a little house, not a listing.')
   assert.equal(subtitle(find('CIRCLEBACK')), "let's circle back. we won't.")
   assert.equal(joke(find('CIRCLEBACK')), "let's circle back. we won't.")
+})
+
+test('a caption never gives an amount without its sol and when it was read, or one we could not read', () => {
+  for (const c of staff) {
+    const held = now.coins[c.id], [money, small, note] = onDesk(c, held && { ...held, read: new Date(Date.now() - 60000).toISOString() }, now.solUsd)
+    assert.equal(note, c.note ? `${c.note}.` : '', c.id)
+    if (c.kind === 'old') { assert.deepEqual([money, small], ['nothing on the desk.', ''], c.id); continue }
+    assert.equal(money, `${cash(centsOf(held.sol, now.solUsd))} on the desk.`, c.id)
+    assert.match(small, /^[\d.]+ sol at \d+:\d\d\u00a0[ap]m\.$/, c.id)
+    assert.deepEqual([onDesk(c, undefined, now.solUsd), onDesk(c, held, undefined)], [['', '', note], ['', '', note]], c.id)
+  }
+  const ping = find('PING'), was = Date.now() - 1000, old = '2026-12-26T05:50:00Z'
+  assert.equal(onDesk(ping, { sol: 0.0118, read: new Date(was).toISOString() }, 60)[1], `0.0118 sol at ${clock(was)}.`)
+  assert.equal(onDesk(ping, { sol: 0.0118, read: old }, 60)[1], `0.0118 sol on ${day(Date.parse(old))}.`)
+  assert.equal(onDesk(ping, { sol: 0.0001, read: old }, 60)[0], '1 cent on the desk.')
+  assert.equal(onDesk(ping, { sol: 0.00001, read: old }, 60)[0], 'less than a cent on the desk.')
+  assert.deepEqual(onDesk(ping, { sol: 0, read: old }, 60).slice(0, 2), ['nothing on the desk.', ''])
 })
 
 test('a time says whose it is, to anybody whose own clock says something else', () => {

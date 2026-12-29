@@ -1,4 +1,6 @@
 // How the page says things: names, dates, floors and amounts. Always El Segundo time, always lower case.
+import { centsOf } from './money.js'
+
 const HERE = 'America/Los_Angeles'
 const part = (date, how) => new Intl.DateTimeFormat('en-US', { timeZone: HERE, ...how }).format(date).toLowerCase().replace(/\s/g, ' ')
 
@@ -31,16 +33,25 @@ export const floorName = f => f.floor[0] === 'B' ? `basement ${f.floor.slice(1)}
 const bare = text => text.toLowerCase().replace(/^(a|an|the) /, '').replace(/[.?!]\s*$/, '')
 const opening = line => line.match(/^[^.?!]*[.?!]?\s*/)[0]
 // One line about somebody, like a subtitle. If the first thing it says has the name in it, that's introduction enough.
-export function subtitle(who) {
-  return (bare(opening(who.line)).includes(bare(who.name)) ? '' : stop(who.name) + ' ') + who.line + (who.note ? ' ' + stop(who.note) : '')
-}
+export const subtitle = who => (bare(opening(who.line)).includes(bare(who.name)) ? '' : stop(who.name) + ' ') + who.line
 // The same line for underneath their name, where it doesn't need to say who they are again.
 export function joke(who) {
   const first = opening(who.line), again = [who.name, who.say || who.name].some(n => bare(n) === bare(first))
   return again && first.length < who.line.length ? who.line.slice(first.length) : who.line
 }
-// What goes along when somebody sends a window to somebody. It says all that the caption says.
-export const sending = (who, url) => ({ title: `${spoken(who)}, office noun`, text: subtitle(who), url })
+// What goes along when somebody sends a window to somebody.
+export const sending = (who, url) => ({ title: `${spoken(who)}, office noun`, text: subtitle(who) + (who.note ? ' ' + stop(who.note) : ''), url })
+
+// What goes under the caption, in three parts: what's on their desk, how much sol that is and when it was read, and
+// their note. If we couldn't read it, it says nothing about it.
+const HALF_A_DAY = 43200000
+export function onDesk(who, held, usd) {
+  const note = who.note ? stop(who.note) : ''
+  if (who.kind === 'old') return ['nothing on the desk.', '', note]
+  if (!held || !(usd > 0)) return ['', '', note]
+  const cents = centsOf(held.sol, usd), at = Date.parse(held.read), when = Date.now() - at < HALF_A_DAY ? `at ${clock(at)}` : `on ${day(at)}`
+  return [`${held.sol <= 0 ? 'nothing' : cents < 1 ? 'less than a cent' : cash(cents)} on the desk.`, held.sol <= 0 ? '' : `${sol(held.sol)} ${when}.`, note]
+}
 
 // What's in it. Anybody can make a pool for any coin, and somebody's made OFFICENOUN a second one, so its own
 // pool isn't quite all the money there is.

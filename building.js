@@ -16,7 +16,7 @@ import { SCORE, ready } from './js/sound.js'
 import { makeEars } from './js/ears.js'
 import { makeFile } from './js/file.js'
 import { makeTin } from './js/tin.js'
-import { cash, counted, floorName, inWords, spoken, subtitle } from './js/words.js'
+import { cash, counted, floorName, inWords, onDesk, spoken, subtitle } from './js/words.js'
 
 const DAY = 86400000, HALF_HOUR = 1800000
 const $ = id => document.getElementById(id), root = document.documentElement, later = setTimeout
@@ -133,6 +133,8 @@ let touched = false, held = null, party = false, owed = false, truce = -1e9, pas
 const sill = () => $('foot').getBoundingClientRect().bottom - 102
 const base = row => row.wing.top + (row.y + row.tall) * p - scrollY
 
+const about = c => ({ text: subtitle(c.person), get till() { return onDesk(c.person, money?.coins?.[c.id], money?.solUsd) }, who: c })
+
 function put(c, on, now = performance.now(), wait = 0) {
   if (c.on === on) return false
   c.on = on
@@ -155,7 +157,7 @@ function pass(c, order = 0) {
     ears.note(c, true, wait)
   }
   // The words keep off a floor while there's a finger on it.
-  const line = { text: subtitle(c.person), who: c }
+  const line = about(c)
   if (!view && pressed() && base(c.row) > sill() + 1) waiting = line; else { waiting = null; caption.ask(line) }
   if (fresh && !party && cells.every(q => q.on)) everything()
   wake()
@@ -311,7 +313,7 @@ function route(now) {
   if (!c) { file.shut(); return }
   across.come(true)
   held = c; stand(c)
-  if (c.on) caption.ask({ text: subtitle(c.person), who: c }); else pass(c)
+  if (c.on) caption.ask(about(c)); else pass(c)
   file.open(c.person)
   bring(c, now === true)
 }
@@ -460,7 +462,7 @@ async function count() {
     c.real = !!v.lastOther && Date.now() - Date.parse(v.lastOther) < DAY
     if (c.real && !c.on) { const now = performance.now(); put(c, true, now - 5000); c.blink = now + 900 + c.own * 3000 }
   }
-  layTin(); file.again(); wake()
+  layTin(); file.again(); caption.again(); wake()
 }
 // Every curve put together, in cash. The one with a pool isn't in here. It has a line of its own.
 function layTin() {
