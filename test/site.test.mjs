@@ -21,6 +21,10 @@ const pages = Object.fromEntries(ofKind('.html').map(f => [f, inPage(open(f))]))
 const scripts = { ...Object.fromEntries(ofKind('.js', '.mjs').map(f => [f, open(f)])), ...Object.fromEntries(Object.entries(pages).map(([f, p]) => [f, p.scripts.join('\n')])) }
 const styles = { ...Object.fromEntries(ofKind('.css').map(f => [f, open(f)])), ...Object.fromEntries(Object.entries(pages).map(([f, p]) => [f, p.styles.join('\n')])) }
 
+// Everywhere else we are. It was made before the building was, and it's kept the way it was made. So it has capitals,
+// arrows, our name with an @, and one public profile that's called after a wallet. Nothing else here may.
+const ELSEWHERE = 'links/index.html', PROFILE = `https://flap.sh/profile/${WALLETS[1]}`
+
 // All of the words anybody could read or hear, except for the coins' own names and lines. In a script
 // that's anything in quotes with a space in it.
 const own = staff.flatMap(c => [c.line, c.name, c.say, c.ticker]).filter(Boolean).sort((a, b) => b.length - a.length)
@@ -57,8 +61,8 @@ test('nor in a name or a line, but for the few we know about', () => {
 })
 
 test('nobody shouts, on the page or in its scripts', () => {
-  assert.deepEqual(words.filter(([, w]) => /[a-z]!|[\u2013\u2014]|\p{Extended_Pictographic}/iu.test(w)), [])
-  for (const [f, p] of Object.entries(pages)) assert.deepEqual(p.words.filter(w => /[A-Z]/.test(w)), [], f)
+  assert.deepEqual(words.map(([f, w]) => [f, f === ELSEWHERE ? w.replaceAll('↗', '') : w]).filter(([, w]) => /[a-z]!|[\u2013\u2014]|\p{Extended_Pictographic}/iu.test(w)), [])
+  for (const [f, p] of Object.entries(pages)) if (f !== ELSEWHERE) assert.deepEqual(p.words.filter(w => /[A-Z]/.test(w)), [], f)
 })
 
 // Some coins are in storage, and we don't say which. That goes for this file too, so the list isn't here.
@@ -129,7 +133,7 @@ test('the directory board says what the staff list says', t => {
 
 // ---------------------------------------------------------------- what it loads, and where it points
 
-const HOME = 'https://officenoun.fun/'
+const HOME = 'https://officenoun.fun/', address = page => HOME + page.replace(/index\.html$/, '')
 const inside = (from, path) => files.includes(normalize(join(dirname(from), decodeURI(path.split(/[?#]/)[0]))))
 
 test('nothing is loaded from anywhere but here, and everything it asks for is there', () => {
@@ -144,7 +148,7 @@ test('nothing is loaded from anywhere but here, and everything it asks for is th
     if (t.tag === 'base') assert.fail(`${f} has a base`)
     if (['iframe', 'object', 'embed', 'applet', 'form'].includes(t.tag)) assert.fail(`${f} has a ${t.tag}`)
     if (t['http-equiv']?.toLowerCase() === 'refresh') assert.fail(`${f} sends people somewhere else`)
-    if (t.tag === 'link' && t.rel === 'canonical') { assert.equal(t.href, HOME); continue }
+    if (t.tag === 'link' && t.rel === 'canonical') { assert.equal(t.href, address(f)); continue }
     for (const key of ['src', 'poster', 'data', 'background', ...(t.tag === 'a' || t.tag === 'area' ? [] : ['href', 'xlink:href'])]) if (t[key]) check(f, t[key])
     for (const key of ['srcset', 'imagesrcset']) if (t[key]) for (const one of t[key].split(',')) check(f, one.trim().split(/\s/)[0])
     assert.ok(!('ping' in t), f)
@@ -165,28 +169,38 @@ test('nothing is loaded from anywhere but here, and everything it asks for is th
 
 test('the pages forbid it too, in case a script ever forgets', () => {
   const policy = f => pages[f].tags.find(t => t['http-equiv'] === 'Content-Security-Policy')?.content || ''
-  for (const f of ['index.html', '404.html']) {
+  for (const f of Object.keys(pages)) {
     assert.match(policy(f), /default-src 'none'/, f)
     assert.doesNotMatch(policy(f), /https?:|\*|unsafe/, f)
   }
-  // The other page is all in one piece, so its policy has the fingerprints of its own style and script.
-  for (const part of [...pages['404.html'].styles, ...pages['404.html'].scripts]) {
-    assert.ok(policy('404.html').includes(`'sha256-${createHash('sha256').update(part).digest('base64')}'`), "404.html was changed, so the fingerprints at its top have to change too")
+  // The other pages are each all in one piece, so their policies have the fingerprints of their own styles and scripts.
+  for (const f of Object.keys(pages)) for (const part of [...pages[f].styles, ...pages[f].scripts]) {
+    if (f !== 'index.html' || part) assert.ok(policy(f).includes(`'sha256-${createHash('sha256').update(part).digest('base64')}'`), `${f} was changed, so the fingerprints at its top have to change too`)
   }
 })
 
 test('links go out over https, and the ones to coins are in the staff list only', () => {
   for (const [f, p] of Object.entries(pages)) for (const t of p.tags.filter(t => t.tag === 'a' && t.href)) {
     if (f === '404.html' && t.href === '/') continue // this page can turn up at any depth, so it can't say where home is any other way
-    assert.match(t.href, /^(#|https:\/\/)/, `${f} links to ${t.href}`)
+    if (!/^(#|https:\/\/)/.test(t.href)) { assert.ok(/^[\w./-]+\/$/.test(t.href) && inside(f, t.href + 'index.html'), `${f} links to ${t.href}`); continue }
     if (t.href.startsWith('#') && t.href.length > 1) { const to = decodeURIComponent(t.href.slice(1)); assert.ok(staff.some(c => c.id === to) || p.tags.some(o => o.id === to), t.href) }
   }
 })
 
+test('the page with everywhere else we are is two links away, and one link back', () => {
+  const to = (f, href) => pages[f].tags.filter(t => t.tag === 'a' && t.href === href).length
+  assert.equal(to('index.html', 'links/'), 2)
+  assert.equal(to(ELSEWHERE, '../'), 1)
+  // It gives five addresses, and they're the ones in the staff list.
+  const five = staff.filter(c => c.id === 'OFFICENOUN' || c.kind === 'desk').map(c => c.address).sort()
+  assert.deepEqual([...open(ELSEWHERE).matchAll(/<code>(.*?)<\/code>/g)].map(m => m[1]).sort(), five)
+  assert.deepEqual(pages[ELSEWHERE].tags.map(t => t['data-copy']).filter(a => a?.length > 30).sort(), five)
+})
+
 test('no pictures talk about places other than ours when the page is shared', () => {
-  for (const t of pages['index.html'].tags.filter(t => t.tag === 'meta' && /^(og|twitter):(image|url)$/.test(t.property || t.name || ''))) {
-    assert.ok(t.content.startsWith(HOME), t.content)
-    if (t.content !== HOME) assert.ok(files.includes(t.content.slice(HOME.length)), t.content)
+  for (const f of ['index.html', ELSEWHERE]) for (const t of pages[f].tags.filter(t => t.tag === 'meta' && /^(og|twitter):(image|url)$/.test(t.property || t.name || ''))) {
+    if (t.property === 'og:url') { assert.equal(t.content, address(f)); continue }
+    assert.ok(t.content.startsWith(HOME) && files.includes(t.content.slice(HOME.length)), t.content)
   }
 })
 
@@ -195,21 +209,21 @@ test('no pictures talk about places other than ours when the page is shared', ()
 test('no wallets, no mail and no names with an @ on the site', () => {
   const ours = new Set(staff.map(c => c.address))
   for (const f of ofKind('.html', '.css', '.js', '.json', '.txt')) {
-    const text = open(f).replace(/base64,[\w+/=]+|sha256-[\w+/=]+/g, '')
+    const text = open(f).replace(/base64,[\w+/=]+|sha256-[\w+/=]+/g, '').replace(f === ELSEWHERE ? PROFILE : /$^/, '')
     // Something that long with only figures in it is a number. The desks on other chains have some very long ones.
     for (const [found] of text.matchAll(/\b(?!\d+\b)(0x[0-9a-fA-F]{40}|(tz[1-4]|KT1)[1-9A-HJ-NP-Za-km-z]{33}|[1-9A-HJ-NP-Za-km-z]{32,44})\b/g)) assert.ok(ours.has(found), `${f} has ${found} in it`)
     assert.doesNotMatch(text, /[\w.+-]+@[\w-]+\.\w/, f)
   }
-  assert.deepEqual(words.filter(([, w]) => /(^|\s)@\w/.test(w)), [])
+  assert.deepEqual(words.filter(([f, w]) => /(^|\s)@\w/.test(w) && !(f === ELSEWHERE && w === '@officenoun')), [])
   // The office's wallets are in the tools that need them to tell our trades from other people's, and nowhere else.
-  for (const f of files) for (const wallet of [OFFICE, ...WALLETS]) assert.ok(!readFileSync(join(ROOT, f), 'latin1').toLowerCase().includes(wallet.toLowerCase()), f)
+  for (const f of files) for (const wallet of [OFFICE, ...WALLETS]) assert.ok(!readFileSync(join(ROOT, f), 'latin1').replace(f === ELSEWHERE ? PROFILE : '', '').toLowerCase().includes(wallet.toLowerCase()), f)
 })
 
 // ---------------------------------------------------------------- weight
 
 test('light enough for a phone', () => {
   // Everything that's fetched before anybody opens a file. Fonts aren't counted.
-  const first = files.filter(f => !/^(fonts|art\/files)\/|^(404\.html|share\.png|robots\.txt)$/.test(f))
+  const first = files.filter(f => !/^(fonts|art\/files|links)\/|^(404\.html|share\.png|robots\.txt)$/.test(f))
   const weight = first.reduce((sum, f) => sum + statSync(join(ROOT, f)).size, 0)
   assert.ok(weight < 350000, `${Math.round(weight / 1000)} kB`)
 })

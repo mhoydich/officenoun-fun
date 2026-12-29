@@ -67,6 +67,10 @@ h1 span { display: block; }
 #board summary::-webkit-details-marker { display: none; }
 /* It's written on the road, straight under the board on the wall. */
 .up #board summary { position: absolute; left: calc(var(--mid) - var(--p) * 82 - 22px); bottom: 100%; height: calc(var(--p) * 25); padding: 6px 22px 0; }
+/* And this is under the front desk, where you'd ask. */
+#out { font-size: 15px; line-height: 1.4; text-align: center; padding: 0 22px 34px; color: var(--soft); }
+.up #out { --spare: calc(100% - var(--mid) - var(--p) * 86); padding: 0; }
+.up #out a { position: absolute; right: max(0px, var(--spare) - 22px); bottom: 100%; height: calc(var(--p) * 25); padding: 6px clamp(0px, var(--spare), 22px) 0 calc(var(--p) * 4); }
 .felt { max-width: 720px; margin: 0 auto; padding: 10px 22px 40px; }
 .felt h3 { font-size: 15px; color: #e2b765; margin: 26px 0 4px; }
 .felt ul { list-style: none; margin: 0; padding: 0; }
