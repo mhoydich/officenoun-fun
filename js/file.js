@@ -106,15 +106,16 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
   const wide = () => document.documentElement.classList.contains('beside'), side = () => document.documentElement.classList.contains('side')
   function slide(from, to, ms, ease) { return dialog.animate([{ transform: from }, { transform: to }], { duration: ms, easing: ease, fill: 'both' }) }
   const off = () => side() ? 'translateX(-105%)' : wide() ? 'translateX(105%)' : 'translateY(105%)'
-  let moving = null
+  // turned is when it last came out or went back, and leaving's while it's on its way.
+  let moving = null, leaving = false, turned = -1e9
 
   function open(p) {
     const again = dialog.open && who
-    if (again === p) return
-    who = p
+    if (again === p && !leaving) return
+    who = p; leaving = false
     dialog.replaceChildren(sheet(p))
     document.documentElement.classList.add('reading')
-    if (!dialog.open) dialog.showModal()
+    if (!dialog.open) { dialog.showModal(); turned = performance.now() }
     if (again) dialog.querySelector('h2').focus({ preventScroll: true })
     dialog.scrollTop = 0
     count(); ears.paper()
@@ -122,23 +123,31 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     if (!still()) moving = again ? slide(wide() ? 'translateX(14px)' : 'translateY(14px)', 'none', 180, 'ease-out') : slide(off(), 'none', 340, 'cubic-bezier(.16,.84,.3,1)')
   }
   function shut() {
-    if (!dialog.open) return
-    ears.paper()
-    if (still()) return dialog.close()
+    if (!dialog.open || leaving) return
+    leaving = true; turned = performance.now(); ears.paper()
+    if (still()) return away()
     moving = slide('none', off(), 200, 'cubic-bezier(.5,0,.9,.5)')
-    moving.onfinish = () => { dialog.close(); moving?.cancel(); moving = null }
+    moving.onfinish = () => { away(); moving?.cancel(); moving = null }
+  }
+  // A busy browser can be slow to say it's shut, and there could be another one out by then. So nobody waits to be told.
+  function away() {
+    if (dialog.open) dialog.close()
+    if (!who) return
+    who = null; leaving = false
+    document.documentElement.classList.remove('reading'); dialog.replaceChildren(); gone()
   }
   dialog.addEventListener('cancel', e => { e.preventDefault(); shut() })
-  dialog.addEventListener('close', () => { document.documentElement.classList.remove('reading'); who = null; dialog.replaceChildren(); gone() })
+  dialog.addEventListener('close', () => { if (!dialog.open) away() })
   dialog.addEventListener('keydown', e => {
-    const q = !e.metaKey && !e.ctrlKey && !e.altKey && who && { ArrowLeft: beside(who.id)[0], ArrowRight: beside(who.id)[1] }[e.key]
+    const q = !e.metaKey && !e.ctrlKey && !e.altKey && who && !leaving && { ArrowLeft: beside(who.id)[0], ArrowRight: beside(who.id)[1] }[e.key]
     if (q) { e.preventDefault(); go(q.id) }
   })
-  // Anywhere off the paper puts it back.
+  // Anywhere off the paper puts it back, and there's nothing there to select.
   dialog.addEventListener('click', e => { if (e.target === dialog) shut() })
+  dialog.addEventListener('mousedown', e => { if (e.target === dialog) e.preventDefault() })
   addEventListener('resize', () => { if (dialog.open) count() })
 
-  return { open, shut, again() { if (who) { const p = who, y = dialog.scrollTop; dialog.replaceChildren(sheet(p)); count(); dialog.scrollTop = y } }, get who() { return who } }
+  return { open, shut, again() { if (who) { const p = who, y = dialog.scrollTop; dialog.replaceChildren(sheet(p)); count(); dialog.scrollTop = y } }, get who() { return who }, turning: at => at - turned < 400 && at - turned > -1500 }
 }
 
 async function toClipboard(text, shown) {

@@ -286,6 +286,14 @@ test('light enough for a phone', () => {
   assert.ok(weight < 350000, `${Math.round(weight / 1000)} kB`)
 })
 
+test('the line at the foot never gets in the way of a finger', () => {
+  // A wipe can start anywhere, so it goes straight through to the building. Only a mouse gets to press what's in there.
+  const css = open('building.css').replace(/\/\*[\s\S]*?\*\//g, ''), mouse = /@media \(hover: hover\) and \(pointer: fine\) \{([^{}]*\{[^{}]*\}\s*)*\}/g
+  const foot = [...css.replace(mouse, '').matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter(([, who]) => /#(foot|caption|go|open)\b/.test(who))
+  for (const [, who, how] of foot) assert.doesNotMatch(how, /pointer-events:(?!\s*none)/, who.trim())
+  for (const id of ['#foot', '#go', '#open']) assert.ok(foot.some(([, who, how]) => who.split(',').some(w => w.trim() === id) && /pointer-events:\s*none/.test(how)), id)
+})
+
 test('the licence travels with the letters', () => {
   if (files.some(f => /jost.*\.woff2$/i.test(f))) assert.ok(files.some(f => /^fonts\/.*(licen[cs]e|ofl)/i.test(f)))
   assert.ok(existsSync(join(ROOT, 'LICENCES.md')))

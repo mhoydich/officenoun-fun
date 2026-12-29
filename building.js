@@ -203,7 +203,7 @@ function nudge() {
 // ---------------------------------------------------------------- fingers
 
 const fingers = new Map(), gaze = { x: 0, y: 0, at: -1e9 }
-let handled = -1e9, tapped = null, hailed = false
+let handled = -1e9, tapped = null, hailed = null
 const spot = (w, e) => ({ x: (e.clientX - shift) / p - bx, y: (e.clientY + scrollY - w.top) / p })
 const slack = e => e.pointerType === 'mouse' ? 1 : 22
 const pressed = () => [...fingers.values()].some(f => !f.mouse)
@@ -216,18 +216,24 @@ function bringUp(row) {
 }
 function look(e) { gaze.x = (e.clientX - shift) / p; gaze.y = (e.clientY + scrollY) / p; gaze.at = performance.now(); wake() }
 
-// The line at the foot's a button, but a wipe that starts on it goes straight through to the building. It has to be a tap.
-function onLine(e) {
-  const line = $('go'), r = line.getBoundingClientRect()
-  return r.width > 0 && getComputedStyle(line).visibility === 'visible' && e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10
-}
-addEventListener('pointerdown', e => { hailed = !e.button && !across.busy && onLine(e) }, { capture: true, passive: true })
+// Somebody who taps twice has a second tap for whatever's just got there, or just come out from under it. It's not for that.
+addEventListener('click', e => { if (e.detail && file.turning(e.timeStamp)) { tapped = hailed = null; e.preventDefault(); e.stopImmediatePropagation() } }, true)
+
+// There are two buttons at the foot, but a wipe that starts on one goes straight through to the building. It has to be a tap.
+const theirs = () => { if (caption.who) open(caption.who) }
+const onLine = e => [$('go'), $('open')].find(line => {
+  const r = line.getBoundingClientRect()
+  return r.width > 0 && getComputedStyle(line).visibility === 'visible' && e.clientX > r.left - 13 && e.clientX < r.right + 13 && e.clientY > r.top - 12 && e.clientY < r.bottom + 12
+})
+addEventListener('pointerdown', e => { hailed = e.button || across.busy ? null : onLine(e) }, { capture: true, passive: true })
 addEventListener('click', e => {
-  if (!hailed || !e.detail || !onLine(e)) return
-  hailed = false; tapped = null
-  e.preventDefault(); e.stopPropagation(); caption.go?.(true)
+  const line = hailed
+  if (!line || !e.detail || onLine(e) !== line) return
+  hailed = tapped = null
+  e.preventDefault(); e.stopPropagation()
+  if (line === $('go')) caption.go?.(true); else theirs()
 }, true)
-$('go').addEventListener('click', () => caption.go?.(false))
+$('go').addEventListener('click', () => caption.go?.(false)); $('open').addEventListener('click', theirs)
 
 // What it says when there's nobody to talk about. Once you've been all the way down it's how many are still dark,
 // because he'll have been round behind you, and which are nearest to where you were.
@@ -271,7 +277,7 @@ for (const w of wings) {
     f.seen = now
     if (Math.hypot(e.clientX - f.from[0], e.clientY - f.from[1]) > 9) f.far = true
     if (hailed && !f.far) return
-    hailed = false
+    hailed = null
     // Every window between here and the last place we saw it, however fast it went. The one it's still
     // on only counts if the owl's just turned it off.
     const path = e.getCoalescedEvents?.() || [], met = []
@@ -345,6 +351,7 @@ shut.addEventListener('click', () => { $('board').open = false; $('board').query
 // Going back puts the page where it was. We do that ourselves, so it can be seen happening.
 history.scrollRestoration = 'manual'
 let came = null      // whose file was asked for, how far down the page we were, and what was pressed
+let going = 0, after = null  // when the browser was told to go back, and what's waiting until it has
 const file = makeFile({
   dialog: $('file'), ears, still: () => still.matches, money: () => money,
   floorOf: id => byId.get(id).row,
@@ -354,13 +361,15 @@ const file = makeFile({
   go: id => { history.replaceState(history.state, '', '#' + encodeURIComponent(id)); route() },
   gone() {
     const c = held, from = came, back = c && from && c === from.c; held = came = null
-    if (location.hash.length > 1 && !history.state?.sent) { if (history.state?.file) history.back(); else history.replaceState(null, '', location.pathname + location.search) }
+    if (location.hash.length > 1 && !history.state?.sent) { if (history.state?.file) { going = performance.now(); history.back() } else history.replaceState(null, '', location.pathname + location.search) }
     ;(back && from.by || c?.button)?.focus({ preventScroll: true })
     if (back) scrollTo({ top: from.y, behavior: calmly() })
     if (owed) { owed = false; later(() => { if (!party && !file.who && cells.every(q => q.on)) everything() }, 500) }
   },
 })
 function open(c, by) {
+  // A busy browser takes a moment to go back, and it'd take this file back with it.
+  if (going && performance.now() - going < 2000) { after = () => open(c, by); return }
   came ||= { c, y: scrollY, by }
   if (hashed() !== c || history.state?.sent) history.pushState({ file: true }, '', '#' + encodeURIComponent(c.id))
   route()
@@ -395,8 +404,8 @@ function arrive(c) {
   later(() => { if (guest === c) guest = null }, 20000)
   for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => { guest = null }, { capture: true, passive: true, once: true })
 }
-addEventListener('popstate', route); addEventListener('hashchange', route)
-$('open').addEventListener('click', () => { if (caption.who) open(caption.who) })
+addEventListener('popstate', () => { const next = after; going = 0; after = null; route(); next?.() })
+addEventListener('hashchange', route)
 // Putting a file back takes you back to the board, if that's where you were.
 $('board').addEventListener('click', e => {
   const a = e.target.closest('a'), c = a && byId.get(decodeURIComponent(a.hash.slice(1)))
