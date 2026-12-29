@@ -138,13 +138,13 @@ export function makeScene(canvas, rows, bx, shell) {
 }
 
 // The cone of a torch: strong near the hand, gone by the next desk.
-const CONE = { w: 58, h: 48 }
+const CONE = { w: 62, h: 48 }
 const cones = new Map()
 export function cone(dir) {
   if (!cones.has(dir)) cones.set(dir, dots(CONE.w, CONE.h, (i, j) => {
-    const x = dir > 0 ? i : CONE.w - 1 - i, y = j - 24 + x * 0.12, half = 2.2 + x * 0.36, edge = half - Math.abs(y)
-    if (edge <= 0) return null
-    return [255, 255, 255, clamp(edge < 1.2 ? 0.35 : 1) * clamp(0.92 - (x / CONE.w) ** 2 * 0.7)]
+    const x = dir > 0 ? i : CONE.w - 1 - i, y = j - 24 + x * 0.12, half = 2.2 + x * 0.36, edge = half - Math.abs(y), far = Math.hypot(x, y) / (CONE.w - 1)
+    if (edge <= 0 || far >= 1) return null
+    return [255, 255, 255, (edge < 1.2 ? 0.35 : 1) * 0.94 * (1 - far ** 3.2)]
   }))
   return cones.get(dir)
 }

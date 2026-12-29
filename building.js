@@ -274,7 +274,7 @@ const frames = [1, -1].map(dir => staff.owl.map(n => {
   const [c, g] = sheet(32, 32), [d, k] = sheet(32, 32)
   if (dir < 0) { g.translate(32, 0); g.scale(-1, 1) }
   g.drawImage(crop(faces, n), 0, 0)
-  k.drawImage(c, 0, 0); k.globalCompositeOperation = 'source-atop'; k.fillStyle = 'rgba(9,11,26,.62)'; k.fillRect(0, 0, 32, 32)
+  k.drawImage(c, 0, 0); k.globalCompositeOperation = 'source-atop'; k.fillStyle = 'rgba(9,11,26,.5)'; k.fillRect(0, 0, 32, 32)
   return [c, d]
 }))
 const says = $('says')
