@@ -26,6 +26,31 @@
 <link rel="preload" href="fonts/jost-medium.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="building.css">
 <link rel="modulepreload" href="building.js">
+<link rel="modulepreload" href="js/caption.js">
+<link rel="modulepreload" href="js/dance.js">
+<link rel="modulepreload" href="js/ears.js">
+<link rel="modulepreload" href="js/faces.js">
+<link rel="modulepreload" href="js/file.js">
+<link rel="modulepreload" href="js/finger.js">
+<link rel="modulepreload" href="js/guard.js">
+<link rel="modulepreload" href="js/lights.js">
+<link rel="modulepreload" href="js/money.js">
+<link rel="modulepreload" href="js/owl.js">
+<link rel="modulepreload" href="js/paint.js">
+<link rel="modulepreload" href="js/plan.js">
+<link rel="modulepreload" href="js/rooms.js">
+<link rel="modulepreload" href="js/scene.js">
+<link rel="modulepreload" href="js/sky.js">
+<link rel="modulepreload" href="js/sound.js">
+<link rel="modulepreload" href="js/special.js">
+<link rel="modulepreload" href="js/street.js">
+<link rel="modulepreload" href="js/things.js">
+<link rel="modulepreload" href="js/tin.js">
+<link rel="modulepreload" href="js/tower.js">
+<link rel="modulepreload" href="js/words.js">
+<link rel="preload" href="data/staff.json" as="fetch" crossorigin>
+<link rel="preload" href="art/staff.png" as="image">
+<link rel="preload" href="art/glasses.png" as="image">
 <script type="module" src="building.js"></script>
 </head>
 <body>
@@ -40,7 +65,7 @@
 <button id="sound" type="button" aria-pressed="true"><i aria-hidden="true"></i><span>sound on</span></button>
 
 <main>
-  <section id="tower" aria-label="the building"><canvas aria-hidden="true"></canvas><p id="says" aria-hidden="true" hidden></p><button id="read-board" type="button" tabindex="-1" aria-hidden="true"></button></section>
+  <section id="tower" aria-label="the building"><canvas aria-hidden="true"></canvas><p id="says" aria-hidden="true" hidden></p><button id="read-board" type="button" tabindex="-1" aria-hidden="true"></button><noscript><img src="lights.png" alt="A fifteen-storey office block at night with every light on. Each floor is its own colour, from pale gold at the top to deep pink at the bottom, and there's somebody in glasses at every desk."><p>your browser's got its scripts turned off, so we've put them all on for you.</p></noscript></section>
 
   <section id="lobby">
     <details id="board" open>

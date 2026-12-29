@@ -71,7 +71,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     const step = (word, q) => { if (!q) return null; const b = el('button', { type: 'button', class: 'link' }, `${word}: `, el('span', q.lang ? { lang: q.lang } : {}, q.name)); b.addEventListener('click', () => go(q.id)); return b }
     const back = el('button', { type: 'button', class: 'back' }, 'put it back')
     back.addEventListener('click', shut)
-    const named = el('h2', { id: 'file-name', ...(p.lang ? { lang: p.lang } : {}) }, p.name)
+    const named = el('h2', { id: 'file-name', tabIndex: -1, ...(p.lang ? { lang: p.lang } : {}) }, p.name)
 
     return el('div', { class: 'paper' },
       back,
@@ -111,6 +111,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     dialog.replaceChildren(sheet(p))
     document.documentElement.classList.add('reading')
     if (!dialog.open) dialog.showModal()
+    if (again) dialog.querySelector('h2').focus({ preventScroll: true })
     dialog.scrollTop = 0
     count(); ears.paper()
     moving?.cancel(); moving = null
@@ -125,6 +126,10 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
   }
   dialog.addEventListener('cancel', e => { e.preventDefault(); shut() })
   dialog.addEventListener('close', () => { document.documentElement.classList.remove('reading'); who = null; dialog.replaceChildren(); gone() })
+  dialog.addEventListener('keydown', e => {
+    const q = !e.metaKey && !e.ctrlKey && !e.altKey && who && { ArrowLeft: beside(who.id)[0], ArrowRight: beside(who.id)[1] }[e.key]
+    if (q) { e.preventDefault(); go(q.id) }
+  })
   // Anywhere off the paper puts it back.
   dialog.addEventListener('click', e => { if (e.target === dialog) shut() })
   addEventListener('resize', () => { if (dialog.open) count() })

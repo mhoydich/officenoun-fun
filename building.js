@@ -28,6 +28,7 @@ function make(tag, more, marks = {}) { const e = Object.assign(document.createEl
 // ---------------------------------------------------------------- everybody
 
 const [staff, faces, specs] = await Promise.all([read('data/staff.json'), image('art/staff.png'), image('art/glasses.png')])
+  .catch(e => { root.classList.add('plain'); throw e })
 root.classList.add('up')
 const people = new Map(staff.staff.map(s => [s.id, s]))
 const crop = (from, n) => { const [c, g] = sheet(32, 32); g.drawImage(from, n % 12 * 32, Math.floor(n / 12) * 32, 32, 32, 0, 0, 32, 32); return c }
@@ -153,14 +154,15 @@ function nudge() {
 // ---------------------------------------------------------------- fingers
 
 const fingers = new Map(), gaze = { x: 0, y: 0, at: -1e9 }
-let handled = -1e9
+let handled = -1e9, tapped = null
 const spot = (w, e) => ({ x: (e.clientX - shift) / p - bx, y: (e.clientY + scrollY - w.top) / p })
+const slack = e => e.pointerType === 'mouse' ? 1 : 22
 function look(e) { gaze.x = (e.clientX - shift) / p; gaze.y = (e.clientY + scrollY) / p; gaze.at = performance.now(); wake() }
 
 for (const w of wings) {
   w.el.addEventListener('pointerdown', e => {
     if (e.button || e.target.closest('.door')) return
-    const now = performance.now(), at = spot(w, e), c = windowAt(w.rows, at.x, at.y)
+    const now = performance.now(), at = spot(w, e), c = windowAt(w.rows, at.x, at.y, slack(e))
     // A finger that's only stopping the page from rolling doesn't want a file.
     fingers.set(e.pointerId, { at, c, was: !!c && c.on && now - scrolled > 160, from: [e.clientX, e.clientY], t: now, far: false, seen: now })
     look(e)
@@ -175,7 +177,7 @@ for (const w of wings) {
     if (Math.hypot(e.clientX - f.from[0], e.clientY - f.from[1]) > 9) f.far = true
     // Every window between here and the last place we saw it, however fast it went.
     const path = e.getCoalescedEvents?.() || [], met = []
-    for (const q of path.length ? path : [e]) { const at = spot(w, q); for (const c of between(w.rows, f.at, at)) if (c !== (met.at(-1) || f.c)) met.push(c); f.at = at }
+    for (const q of path.length ? path : [e]) { const at = spot(w, q); for (const c of between(w.rows, f.at, at, slack(e))) if (c !== (met.at(-1) || f.c)) met.push(c); f.at = at }
     met.forEach((c, i) => pass(c, i))
     if (met.length) f.c = met.at(-1)
     look(e)
@@ -184,8 +186,9 @@ for (const w of wings) {
     const f = fingers.get(e.pointerId), now = performance.now(), mouse = e.pointerType === 'mouse'
     if (!mouse || !tap) fingers.delete(e.pointerId)
     if (!f) return
+    // The file waits for the click that comes next, or that click would land on the paper.
     handled = now
-    if (tap && f.c && !f.far && now - f.t < 700 && (mouse || f.was)) open(f.c)
+    tapped = tap && f.c && !f.far && now - f.t < 700 && (mouse || f.was) ? f.c : null
     f.far = true
   }
   w.el.addEventListener('pointerup', e => lift(e, true))
@@ -193,9 +196,10 @@ for (const w of wings) {
   w.el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') fingers.delete(e.pointerId) })
   // Keyboards and screen readers press the buttons themselves.
   w.el.addEventListener('click', e => {
-    const c = byId.get(e.target.closest('button')?.dataset.id)
-    if (!c || (performance.now() - handled < 700 && e.detail)) return
-    stand(c); if (c.on) open(c); else pass(c)
+    const finger = e.detail && performance.now() - handled < 700, c = finger ? tapped : byId.get(e.target.closest('button')?.dataset.id)
+    tapped = null
+    if (!c) return
+    stand(c); if (finger || c.on) open(c); else pass(c)
   })
   w.el.addEventListener('keydown', e => {
     const c = byId.get(e.target.dataset.id), to = c && !e.metaKey && !e.ctrlKey && !e.altKey ? next(c, e.key) : false
@@ -228,6 +232,8 @@ $('read-board').addEventListener('click', () => { $('board').open = true; $('boa
 
 // ---------------------------------------------------------------- files
 
+// Going back puts the page where it was. We do that ourselves, so it can be seen happening.
+history.scrollRestoration = 'manual'
 let came = null      // whose window was tapped, and how far down the page we were
 const file = makeFile({
   dialog: $('file'), ears, still: () => still.matches, money: () => money,
@@ -305,7 +311,7 @@ function follow() {
   if (says.hidden) return
   const row = rows.find(r => r.floor === owl.floor)
   if (!row || (owl.kind !== 'walk' && owl.kind !== 'look')) { says.hidden = true; return }
-  const x = Math.min(root.clientWidth - says.offsetWidth - 6, Math.max(6, shift + (bx + owl.x + 16) * p - says.offsetWidth / 2)), y = (row.y + row.tall - 31) * p - says.offsetHeight
+  const x = Math.min(root.clientWidth - says.offsetWidth - 6, Math.max(6, shift + (bx + owl.x + 16) * p - says.offsetWidth / 2)), y = (row.y + row.tall - 34) * p - says.offsetHeight
   says.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
 }
 

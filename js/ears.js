@@ -12,12 +12,14 @@ const HORN = ['...#', '..##', '####', '####', '####', '####', '####', '..##', '.
 const WAVES = ['', '...#', '.#..#', '..#.#', '..#.#', '..#.#', '.#..#', '...#'], CROSS = ['', '', '.#...#', '..#.#', '...#', '..#.#', '.#...#']
 
 export function makeEars(button) {
-  let ctx = null, sound = null, wanted = recall(), last = null, lastAt = -1e9, woken = false
-  const words = button.querySelector('span'), [horn, ink] = sheet(10, 9)
+  let ctx = null, sound = null, wanted = recall(), last = null, lastAt = -1e9, woken = false, slept = false
+  const words = button.querySelector('span'), [horn, ink] = sheet(10, 9), mouse = matchMedia('(hover: hover) and (pointer: fine)').matches
   button.querySelector('i').append(horn)
+  // A mouse can light the whole building without once pressing anything, and until it does there's no sound to be on.
+  const asleep = () => wanted && mouse && !woken
   function show() {
-    button.setAttribute('aria-pressed', String(wanted)); words.textContent = wanted ? 'sound on' : 'sound off'
-    ink.clearRect(0, 0, 10, 9); stamp(ink, 0, 0, HORN, { '#': '#fbf1dc' }); stamp(ink, 4, 0, wanted ? WAVES : CROSS, { '#': wanted ? '#ffd98a' : '#8f88a0' })
+    button.setAttribute('aria-pressed', String(wanted && !asleep())); words.textContent = asleep() ? 'click for sound' : wanted ? 'sound on' : 'sound off'
+    ink.clearRect(0, 0, 10, 9); stamp(ink, 0, 0, HORN, { '#': '#fbf1dc' }); if (!asleep()) stamp(ink, 4, 0, wanted ? WAVES : CROSS, { '#': wanted ? '#ffd98a' : '#8f88a0' })
   }
   show()
 
@@ -37,12 +39,15 @@ export function makeEars(button) {
   // The first wipe was silent, so the last floor gets rung once, now that it can be.
   function first() {
     if (woken || !ctx || ctx.state !== 'running') return
-    woken = true
+    woken = true; show()
     if (last && performance.now() - lastAt < 6000) sound.floor(last)
   }
+  // Whether this press is the one that wakes it up. Noted before anything else hears about it.
+  for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { slept = asleep() }, { capture: true, passive: true })
   for (const e of ['pointerup', 'touchend', 'mousedown', 'click', 'keydown']) addEventListener(e, rouse, { capture: true, passive: true })
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (wanted) ctx.resume().catch(() => {}) })
   button.addEventListener('click', () => {
+    if (slept) { slept = false; if (!last) { last = '1'; lastAt = performance.now(); if (woken) sound.floor(last) } return }
     wanted = !wanted; keep(wanted); show()
     if (wanted) { rouse(); if (woken) sound.floor('1') } else if (ctx) { sound.hush(); setTimeout(() => { if (!wanted) ctx.suspend() }, 250) }
   })
