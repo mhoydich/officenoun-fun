@@ -21,12 +21,13 @@ const quiet = (n, rate) => new AudioBuffer({ length: Math.max(1, n), numberOfCha
 const GLASS = [[1, 0.56, 1], [1.0013, 0.13, 0.9], [1, 0.42, 0.2], [2.004, 0.17, 0.42], [2.76, 0.12, 0.17], [5.41, 0.085, 0.055], [8.95, 0.03, 0.022]]
 function glass(midi) {
   const rate = 24000, f = hertz(midi), long = clamp(2.5 * (440 / f) ** 0.42, 1.2, 3.4), n = Math.floor(rate * long * 1.15), buf = quiet(n, rate), d = buf.getChannelData(0)
-  // Little speakers can't do the bottom octave, so low notes lean on their overtones.
-  const low = clamp((60 - midi) / 20)
+  // Little speakers can't do the bottom octave, so low notes lean on their overtones. High ones let go of theirs,
+  // because ears are sharpest just there.
+  const low = clamp((60 - midi) / 20), high = clamp((midi - 72) / 24)
   for (const [ratio, loud, life] of GLASS) {
     if (f * ratio > rate * 0.45) continue
     const w = 2 * Math.PI * f * ratio / rate, c = Math.cos(w), s = Math.sin(w), fade = Math.exp(-6.9 / (rate * long * life))
-    let x = 0, y = loud * (ratio > 1.5 && ratio < 3 ? 1 + low * 2.4 : 1)
+    let x = 0, y = loud * (ratio > 1.5 && ratio < 3 ? 1 + low * 2.4 : 1) * (ratio > 1.5 ? 1 - high * 0.65 : 1)
     for (let i = 0; i < n; i++) { d[i] += x; const nx = (x * c + y * s) * fade; y = (y * c - x * s) * fade; x = nx }
   }
   const soft = Math.floor(rate * 0.004)
@@ -35,10 +36,40 @@ function glass(midi) {
   return buf
 }
 
-// A flat little tone with its corners rubbed off.
+// A cheap little speaker with two things to say.
 function beep(midi) {
-  const rate = RATE, n = Math.floor(rate * 0.052), buf = quiet(n, rate), d = buf.getChannelData(0), w = 2 * Math.PI * hertz(midi) / rate
-  for (let i = 0; i < n; i++) d[i] = (Math.sin(w * i) - Math.sin(3 * w * i) / 9) * Math.min(1, i / (rate * 0.004), (n - i) / (rate * 0.014))
+  const rate = RATE, n = Math.floor(rate * 0.06), buf = quiet(n, rate), d = buf.getChannelData(0), w = 2 * Math.PI * hertz(midi) / rate
+  for (let i = 0; i < n; i++) d[i] = (Math.sin(w * i) + Math.sin(3 * w * i) / 3 + Math.sin(5 * w * i) / 5) * Math.min(1, i / (rate * 0.002), (n - i) / (rate * 0.006))
+  return buf
+}
+
+// Thirteen's tube, trying to start: tink, tink, and then it hums until it's settled down.
+function tube() {
+  const rate = 24000, n = Math.floor(rate * 1.9), buf = quiet(n, rate), d = buf.getChannelData(0), w = 2 * Math.PI * 120 / rate
+  const lit = t => t < 0.05 ? 1 : t < 0.16 ? 0 : t < 0.2 ? 0.8 : t < 0.34 ? 0 : Math.min(1, (t - 0.34) / 0.03) * Math.exp(-(t - 0.34) * 2.1)
+  let a = 0, held = 0
+  for (let i = 0; i < n; i++) {
+    let v = 0; for (let k = 1; k < 15; k++) v += Math.sin(k * w * i + k * k) / k ** 0.75
+    a += (lit(i / rate) - a) * 0.02; held += (roll() * 2 - 1 - held) * 0.5
+    d[i] = (v * 0.24 + held * 0.12) * a
+  }
+  for (const at of [0, 0.16, 0.34]) for (let i = 0, from = Math.floor(at * rate); i < 700; i++) d[from + i] += Math.sin(i * 2 * Math.PI * 3300 / rate) * 0.5 * Math.exp(-i / 60)
+  return buf
+}
+
+// A sheet of paper sliding out of a folder, or back into it. One long breath of noise that moves, and no ticks in it.
+function slide(back) {
+  const rate = RATE, long = 0.3 + roll() * 0.05, n = Math.floor(rate * long), buf = quiet(n, rate), d = buf.getChannelData(0)
+  let low = 0, band = 0, sway = 0
+  for (let i = 0; i < n; i++) {
+    const t = i / n, f = back ? 2500 - 1000 * t : 1900 + 1200 * t
+    sway += (roll() * 2 - 1 - sway) * 0.0016
+    const k = 2 * Math.sin(Math.PI * f / rate), high = roll() * 2 - 1 - low - 0.9 * band
+    band += k * high; low += k * band
+    d[i] = band * Math.sin(Math.PI * t ** (back ? 1.35 : 0.72)) ** 1.6 * clamp(0.75 + sway * 14, 0.35, 1.3)
+  }
+  let top = 0; for (let i = 0; i < n; i++) top = Math.max(top, Math.abs(d[i]))
+  for (let i = 0; i < n; i++) d[i] /= top || 1
   return buf
 }
 
@@ -63,12 +94,15 @@ const wood = low => () => ({ long: 0.085, dull: 0.55, hits: [[0, 0.5 + roll() * 
 const metal = (f, life) => () => ({ long: 0.3, dull: 0.8, hits: [[0, 1], [0.021 + roll() * 0.012, 0.36], [0.047 + roll() * 0.02, 0.14]], rings: [[f, 1, life], [f * 1.62, 0.62, life * 0.7], [f * 2.31, 0.34, life * 0.42]], noise: [0.25, 0.0008] })
 // What it's called, how many different ones there are, and how to make one.
 const BOX = {
-  on: [14, wood(1)], off: [8, wood(0.78)], deep: [6, wood(0.56)],
+  on: [14, wood(1)], off: [8, wood(0.78)],
+  // The guard does it with his whole hand.
+  deep: [6, () => ({ long: 0.2, dull: 0.3, hits: [[0, 0.45], [0.014 + roll() * 0.006, 1]], rings: [[168, 1, 0.026], [94, 0.9, 0.042], [410, 0.45, 0.009], [980, 0.3, 0.004]], noise: [0.8, 0.0018] })],
   c25: [4, metal(3150, 0.05)], c10: [4, metal(5150, 0.036)], c5: [4, metal(3700, 0.03)], c1: [4, metal(4250, 0.017)],
   note: [5, () => ({ long: 0.09, dull: 0.2, hits: [[0, 0.6], [0.012 + roll() * 0.01, 1]], rings: [], noise: [1, 0.009] })],
   wad: [4, () => ({ long: 0.12, dull: 0.12, hits: [[0, 1]], rings: [[132, 1, 0.02], [205, 0.5, 0.014]], noise: [0.9, 0.006] })],
-  thud: [3, () => ({ long: 0.25, dull: 0.06, hits: [[0, 1], [0.031, 0.3]], rings: [[86, 1, 0.04], [171, 0.5, 0.03], [402, 0.18, 0.02]], noise: [0.7, 0.008] })],
-  sheet: [3, () => ({ long: 0.35, dull: 0.35, hits: [[0, 0.35], [0.045, 0.6], [0.11, 1], [0.19, 0.4]], rings: [], noise: [1, 0.026] })],
+  // A big door that gives a little and then doesn't: the panel, and the bolt in its plate.
+  thud: [3, () => ({ long: 0.34, dull: 0.06, hits: [[0, 1], [0.112 + roll() * 0.012, 0.62]], rings: [[92, 1, 0.045], [181, 0.5, 0.03], [402, 0.18, 0.02]], noise: [0.7, 0.008] })],
+  bolt: [3, () => ({ long: 0.3, dull: 0.7, hits: [[0.006, 0.8], [0.03, 0.35], [0.118 + roll() * 0.01, 1], [0.15, 0.4]], rings: [[2050, 1, 0.011], [3170, 0.6, 0.008], [1240, 0.5, 0.012]], noise: [0.4, 0.001] })],
 }
 // Any one of them, and never the one you just heard.
 function pick(name) {
@@ -80,7 +114,8 @@ function pick(name) {
   k.last = i
   return (k.list[i] ||= knock(recipe()))
 }
-let keys = null
+let keys = null, hum = null
+const sheets = []
 const PANE = 5     // one pane does for the notes either side of it
 function pane(midi) { if (!panes.has(midi)) panes.set(midi, glass(midi)); return panes.get(midi) }
 // The room it all happens in: not big, a bit dark, with a few hard walls close by.
@@ -99,14 +134,20 @@ function echo(rate) {
 }
 // Makes them ahead of time, one at a time, so nobody waits for one. Call it until it says it's done.
 export function* ready() {
-  for (const name of ['on', 'c25', 'c1', 'c10', 'c5', 'deep', 'note', 'sheet', 'off', 'wad', 'thud']) for (let i = 0; i < BOX[name][0]; i++) { pick(name); yield }
+  for (const name of ['on', 'c25', 'c1', 'c10', 'c5', 'deep', 'note', 'off', 'wad', 'thud', 'bolt']) for (let i = 0; i < BOX[name][0]; i++) { pick(name); yield }
   for (const m of [75, 70, 80, 65, 85, 60, 90, 95, 55, 50, 45]) { pane(m); yield }
+  for (const back of [0, 1]) { sheets[back] ||= slide(back); yield }
+  hum ||= tube(); yield
   // Nearly every phone and computer runs at one of these two.
   for (const rate of [48000, 44100]) { echo(rate); yield }
 }
 
+const LATE = 0.03      // how long a lamp takes to answer its switch
 export function makeSound(ctx, { to = ctx.destination, loud = 0.75 } = {}) {
   const ringing = []
+  // How many windows went on in about the last half a second. One on its own is none.
+  let crowd = 0, crowdAt = 0
+  const rush = at => Math.max(0, crowd * Math.exp(-Math.max(0, at - crowdAt) / 0.5) - 1)
   // Everything goes through one small room, then a hand on the volume that never lets it get away.
   const out = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(), hall = ctx.createConvolver(), press = ctx.createDynamicsCompressor(), cap = ctx.createWaveShaper()
   hall.normalize = false; hall.buffer = echo(ctx.sampleRate)
@@ -129,49 +170,57 @@ export function makeSound(ctx, { to = ctx.destination, loud = 0.75 } = {}) {
   }
 
   // One pane of glass. Whatever would rub up against it lets go first.
-  function ring(midi, at, { gain = 0.13, pan = 0, old = 0, room = 0.55, cents = 0 } = {}) {
+  function ring(midi, at, { gain = 0.13, pan = 0, old = 0, room = 0.55, cents = 0, tune = false } = {}) {
+    const busy = tune ? 0 : rush(at), most = tune ? 24 : busy > 2 ? 6 : 14
     for (let i = ringing.length - 1; i >= 0; i--) {
       const v = ringing[i], gap = Math.abs(v.midi - midi)
       if (v.until < at) { ringing.splice(i, 1); continue }
-      if (gap < 2 || gap === 13 || (gap === 2 && Math.min(v.midi, midi) < 70) || ringing.length - i > 22) { v.g.gain.cancelScheduledValues(at); v.g.gain.setTargetAtTime(0, at, gap ? 0.08 : 0.03); v.s.stop(at + 0.5); ringing.splice(i, 1) }
+      if (v.at > at) continue   // it hasn't started, and stopping it now would mean nobody ever heard it
+      if (gap < 2 || gap === 13 || (gap === 2 && Math.min(v.midi, midi) < 70) || ringing.length - i > most) { v.g.gain.cancelScheduledValues(at); v.g.gain.setTargetAtTime(0, at, gap ? 0.11 : 0.03); v.s.stop(at + 0.5); ringing.splice(i, 1) }
     }
     const near = Math.round(midi / PANE) * PANE
-    const v = play(pane(near), at, { gain, rate: 2 ** ((midi - near) / 12 + (cents + (roll() - 0.5) * 3) / 1200), pan, room, tone: old ? 2400 : 0 })
-    ringing.push({ ...v, midi, until: at + 3 })
+    const v = play(pane(near), at, { gain, rate: 2 ** ((midi - near) / 12 + (cents + (roll() - 0.5) * 3) / 1200), pan, room, tone: old ? 2400 : midi > 76 && busy > 1 ? Math.max(3600, 9000 - (busy - 1) * 1600) : 0 })
+    ringing.push({ ...v, midi, at, until: at + 3 })
     return v
   }
 
-  let crowd = 0, crowdAt = 0
+  let filed = false
   // The more there is going on, the softer each one is.
-  function polite(at) { crowd = crowd * Math.exp(-Math.max(0, at - crowdAt) / 0.5) + 1; crowdAt = at; return 1 / Math.sqrt(1 + crowd * 0.16) }
+  function polite(at) { crowd = crowd * Math.exp(-Math.max(0, at - crowdAt) / 0.5) + 1; crowdAt = at; return 1 / Math.sqrt(1 + crowd * 0.3) }
 
   const me = {
     ctx, out,
     // The switch going over. on is the light, not the lever.
     click(on, at = ctx.currentTime, { pan = 0, gain = 1, deep = false } = {}) {
-      play(pick(deep ? 'deep' : on ? 'on' : 'off'), at, { gain: gain * (deep ? 0.17 : 0.14) * (0.82 + roll() * 0.36), rate: 0.93 + roll() * 0.14, pan, room: 0.12 })
+      play(pick(deep ? 'deep' : on ? 'on' : 'off'), at, { gain: gain * (deep ? 0.3 : 0.2 / Math.sqrt(1 + rush(at) * 0.35)) * (0.82 + roll() * 0.36), rate: 0.93 + roll() * 0.14, pan, room: deep ? 0.4 : 0.12 })
     },
     // Somebody's window. place counts from the left. soft is for one that was already lit.
     note(floor, place, count, { at = ctx.currentTime, pan = 0, soft = false } = {}) {
       const chord = CHORDS[floor]; if (!chord) return
-      const base = (soft ? 0.075 : 0.115) * polite(at) * (0.9 + roll() * 0.2), old = floor[0] === 'B'
-      if (floor === '13') { const v = ring(chord[0], at, { gain: base * 0.85, pan, cents: -38 }); wobble(v, at, base * 0.2); return }
+      // The switch goes first, and the glass answers it.
+      if (!soft) at += LATE
+      const base = (soft ? 0.055 : 0.092) * polite(at) * (0.9 + roll() * 0.2), old = floor[0] === 'B'
+      if (floor === '13') {
+        if (!soft) play(hum ||= tube(), at, { gain: 0.05, pan, room: 0.15 })
+        const v = ring(chord[0], at + (soft ? 0 : 0.34), { gain: base * 0.6, pan, cents: -38 }); wobble(v, at, base * 0.2); return
+      }
       // Fewer people on a floor means more of the chord each.
       const from = Math.floor(place * chord.length / count), mine = chord.slice(from, Math.max(from + 1, Math.floor((place + 1) * chord.length / count)))
-      mine.forEach((m, i) => ring(m, at + i * 0.052, { gain: base * (old ? 1.15 : 1) / mine.length ** 0.35, pan: pan + (i - (mine.length - 1) / 2) * 0.12, old, room: old ? 0.8 : 0.55, cents: old ? (roll() - 0.5) * 16 : 0 }))
+      mine.forEach((m, i) => ring(m, at + i * 0.052, { gain: base * (old ? 1.35 : 1 - clamp((m - 74) / 48)) / mine.length ** 0.35, pan: pan + (i - (mine.length - 1) / 2) * 0.12, old, room: old ? 0.8 : 0.55, cents: old ? (roll() - 0.5) * 16 : 0 }))
     },
     // A whole floor at once, near enough. For when the sound wakes up late.
-    floor(floor, at = ctx.currentTime) { (CHORDS[floor] || []).forEach((m, i, all) => ring(m, at + 0.02 + i * 0.045, { gain: 0.085, pan: (i / Math.max(1, all.length - 1) - 0.5) * 0.7, old: floor[0] === 'B', cents: floor === '13' ? -38 : 0 })) },
-    // The clerk's two. They're much quieter than the glass, and over before most of his money lands.
-    beeps(at = ctx.currentTime, { pan = 0 } = {}) { keys ||= BEEPS.map(beep); keys.forEach((b, i) => play(b, at + 0.05 + i * 0.095, { gain: 0.017, pan, room: 0.35 })) },
+    floor(floor, at = ctx.currentTime) { (CHORDS[floor] || []).forEach((m, i, all) => ring(m, at + 0.02 + i * 0.045, { gain: 0.07 * (1 - clamp((m - 74) / 48)), pan: (i / Math.max(1, all.length - 1) - 0.5) * 0.7, old: floor[0] === 'B', cents: floor === '13' ? -38 : 0 })) },
+    // The clerk's two. They wait for the glass, and there's no room round them at all.
+    beeps(at = ctx.currentTime, { pan = 0 } = {}) { keys ||= BEEPS.map(beep); keys.forEach((b, i) => play(b, at + 0.2 + i * 0.11, { gain: 0.02, pan, room: 0 })) },
     // Change landing. v is what it's worth, in cents.
     coin(v, at, { pan = 0, gain = 1 } = {}) {
       if (v >= 10000 && gain > 1) play(pick('wad'), at, { gain: 0.12, pan, rate: 0.9 + roll() * 0.2 })
       else if (v >= 100) play(pick('note'), at, { gain: 0.035 * gain, pan, rate: 0.85 + roll() * 0.3 })
-      else play(pick('c' + v), at, { gain: 0.048 * { 25: 1, 10: 0.8, 5: 0.85, 1: 0.8 }[v] * gain * (0.75 + roll() * 0.5), rate: 0.96 + roll() * 0.08, pan, room: 0.25 })
+      else play(pick('c' + v), at + LATE, { gain: 0.07 / Math.sqrt(1 + rush(at) * 0.6) * { 25: 1, 10: 0.8, 5: 0.85, 1: 0.8 }[v] * gain * (0.75 + roll() * 0.5), rate: 0.96 + roll() * 0.08, pan, room: 0.25 })
     },
-    thud(at = ctx.currentTime, { pan = 0 } = {}) { play(pick('thud'), at, { gain: 0.22, pan, room: 0.6 }) },
-    paper(at = ctx.currentTime) { play(pick('sheet'), at, { gain: 0.045, room: 0.2 }) },
+    thud(at = ctx.currentTime, { pan = 0 } = {}) { play(pick('thud'), at, { gain: 0.24, pan, room: 0.6 }); play(pick('bolt'), at, { gain: 0.05, pan, room: 0.6 }) },
+    // Out, and then back in.
+    paper(at = ctx.currentTime) { const back = filed ? 1 : 0; filed = !filed; play(sheets[back] ||= slide(back), at, { gain: 0.05, rate: 0.95 + roll() * 0.1, room: 0.12 }) },
     ring,
     // Eight seconds of tune, for when every light's on. Returns when each thing happens, so the lights can keep time.
     show(at = ctx.currentTime) { return tune(at) },
@@ -184,10 +233,14 @@ export function makeSound(ctx, { to = ctx.destination, loud = 0.75 } = {}) {
   }
 
   function tune(at) {
-    for (const [t, m, g] of SCORE.lead) { ring(m, at + t, { gain: 0.165 * g, pan: (m - 80) / 40 }) }
-    for (const [t, m] of SCORE.bass) ring(m, at + t, { gain: 0.12, room: 0.3 })
-    for (const [t, ms] of SCORE.chords) ms.forEach((m, i) => ring(m, at + t + i * 0.008, { gain: 0.034, pan: (i - 1) * 0.4, room: 0.4 }))
-    for (const [t, g] of SCORE.clicks) me.click(true, at + t, { gain: 0.75 * g, pan: g > 0.8 ? 0.2 : -0.2 })
+    // All three hands, in the order they come down, so that nobody lets go of a note that's still to be played.
+    const all = [
+      ...SCORE.bass.map(([t, m]) => [t, m, { gain: 0.12, room: 0.3 }]),
+      ...SCORE.chords.flatMap(([t, ms]) => ms.map((m, i) => [t + i * 0.008, m, { gain: 0.034, pan: (i - 1) * 0.4, room: 0.4 }])),
+      ...SCORE.lead.map(([t, m, g]) => [t, m, { gain: 0.165 * g, pan: (m - 80) / 40 }]),
+    ].sort((a, b) => a[0] - b[0])
+    for (const [t, m, how] of all) ring(m, at + t, { ...how, tune: true })
+    for (const [t, g] of SCORE.clicks) me.click(true, at + t, { gain: 0.53 * g, pan: g > 0.8 ? 0.2 : -0.2 })
     return SCORE.long
   }
   return me
