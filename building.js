@@ -116,15 +116,15 @@ function road() {
   root.classList.toggle('crowded', long + 8 > Math.min(root.clientWidth, mid + 86 * p) - mid + 82 * p || tall > 25 * p - 6)
 }
 // The further down the page, the nearer the ground. Where there's reading to be done, the line at the foot keeps out of it,
-// and it does that sooner when all it has to say is where the owl is. That goes for the words at the top as well, when
-// they're so big or the screen's so low that they come down to it. Once the last floor's past the middle of the screen
-// there's no line at all. After the last word it's back, and it's the way up.
+// and it does that sooner when all it has to say is where the owl is. That goes for the words at the top as well, and on a
+// low phone for the first dark floor under them, because that's where you're told to begin. Once the last floor's past the
+// middle of the screen there's no line at all. After the last word it's back, and it's the way up.
 function climb() {
   const board = $('board'), names = board.querySelector('.felt').getBoundingClientRect(), ends = wings[1].top + plans.down.tall * p - scrollY
   const past = ends < innerHeight / 2, reading = past || (board.open && names.top < innerHeight - 60 && names.bottom > innerHeight - 20), last = scrollY + innerHeight > root.scrollHeight - 90
   sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon)
   root.classList.toggle('away', scrollY > 40)
-  const under = !big && $('words').lastElementChild.getBoundingClientRect().bottom > $('foot').getBoundingClientRect().bottom - 38
+  const under = !big && (view ? $('words').lastElementChild.getBoundingClientRect().bottom + 4 : base(rows[1])) > $('foot').getBoundingClientRect().bottom - 34
   root.classList.toggle('deep', !last && (reading || under || (!chasing && ends < innerHeight - 50)))
   root.classList.toggle('past', !last && past)
   if (reading && performance.now() - passed > 700) caption.rest()
