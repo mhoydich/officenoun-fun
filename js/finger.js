@@ -12,6 +12,10 @@ export function windowAt(rows, x, y, slack = 0) {
   return null
 }
 
+// Where one set off from. The page may have gone by under a mouse that was resting, so after a while it's that place on
+// the screen that counts. It's never the place it's got to: the page may only have been busy, and it's been past somebody since.
+export const setOffFrom = (f, now, spot) => f.mouse && now - f.seen > 250 ? spot(f.last) : f.at
+
 // Fingers get reported a few times a frame at best. A quick one can cross three windows between two reports.
 export function between(rows, a, b, slack) {
   const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3)), list = []

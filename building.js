@@ -8,7 +8,7 @@ import * as steps from './js/dance.js'
 import { makeSky } from './js/sky.js'
 import { makeAcross } from './js/across.js'
 import { makeCaption } from './js/caption.js'
-import { between, windowAt } from './js/finger.js'
+import { between, setOffFrom, windowAt } from './js/finger.js'
 import { makeGuard } from './js/guard.js'
 import { inside, tidy, together } from './js/money.js'
 import { keepStill, swing } from './js/lights.js'
@@ -205,6 +205,7 @@ function nudge() {
 const fingers = new Map(), gaze = { x: 0, y: 0, at: -1e9 }
 let handled = -1e9, tapped = null, hailed = null
 const spot = (w, e) => ({ x: (e.clientX - shift) / p - bx, y: (e.clientY + scrollY - w.top) / p })
+const onScreen = e => ({ clientX: e.clientX, clientY: e.clientY })
 const slack = e => e.pointerType === 'mouse' ? 1 : 22
 const pressed = () => [...fingers.values()].some(f => !f.mouse)
 // That floor's done, so the next dark one comes to where the finger is. The page never rolls back up.
@@ -264,17 +265,16 @@ for (const w of wings) {
     if (e.button || e.target.closest('.door')) return
     const mouse = e.pointerType === 'mouse', now = performance.now(), at = spot(w, e), c = windowAt(w.rows, at.x, at.y, slack(e))
     // A finger that's only stopping the page from rolling doesn't want a file.
-    fingers.set(e.pointerId, { mouse, at, c, was: !!c && c.on && (mouse || now - scrolled > 160), from: [e.clientX, e.clientY], t: now, far: false, seen: now })
+    fingers.set(e.pointerId, { mouse, at, c, was: !!c && c.on && (mouse || now - scrolled > 160), from: [e.clientX, e.clientY], t: now, far: false, seen: now, last: onScreen(e) })
     look(e)
     if (c && !hailed && !(mouse && c.on)) pass(c)
   })
-  w.el.addEventListener('pointermove', e => {
+  const move = e => {
     if (across.busy) return
     const mouse = e.pointerType === 'mouse', now = performance.now()
     let f = fingers.get(e.pointerId)
-    if (!f) { if (!mouse) return; f = { mouse, at: spot(w, e), c: null, from: [e.clientX, e.clientY], t: now, far: true, seen: now }; fingers.set(e.pointerId, f) }
-    if (mouse && now - f.seen > 250) f.at = spot(w, e)
-    f.seen = now
+    if (!f) { if (!mouse) return; f = { mouse, at: spot(w, e), c: null, from: [e.clientX, e.clientY], t: now, far: true, seen: now, last: onScreen(e) }; fingers.set(e.pointerId, f) }
+    f.at = setOffFrom(f, now, q => spot(w, q)); f.last = onScreen(e); f.seen = now
     if (Math.hypot(e.clientX - f.from[0], e.clientY - f.from[1]) > 9) f.far = true
     if (hailed && !f.far) return
     hailed = null
@@ -289,7 +289,8 @@ for (const w of wings) {
     met.forEach((c, i) => pass(c, i))
     if (met.length) f.c = met.at(-1)
     look(e)
-  })
+  }
+  w.el.addEventListener('pointermove', move)
   const lift = (e, tap) => {
     const f = fingers.get(e.pointerId), now = performance.now()
     if (e.pointerType !== 'mouse' || !tap) fingers.delete(e.pointerId)
@@ -303,7 +304,8 @@ for (const w of wings) {
   }
   w.el.addEventListener('pointerup', e => lift(e, true))
   w.el.addEventListener('pointercancel', e => lift(e, false))
-  w.el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') fingers.delete(e.pointerId) })
+  // A quick pull can be off the building before we've heard that it moved.
+  w.el.addEventListener('pointerleave', e => { if (e.pointerType !== 'mouse') return; if (e.buttons && fingers.has(e.pointerId)) move(e); fingers.delete(e.pointerId) })
   // Keyboards and screen readers press the buttons themselves.
   w.el.addEventListener('click', e => {
     const finger = e.detail && performance.now() - handled < 700, c = finger ? tapped : byId.get(e.target.closest('button')?.dataset.id)
