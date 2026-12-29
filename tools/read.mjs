@@ -6,8 +6,8 @@
 //   node tools/read.mjs --old some.json      starts from that file wherever it's newer than ours
 //   node tools/read.mjs --dry                says what it found and writes nothing
 //
-// If a coin can't be read it keeps its last number and the time of it. If nothing can be read the whole
-// file stays as it was. It never writes a zero, or a null, that means "don't know".
+// If a coin can't be read it keeps its last numbers and the time of them. If nothing can be read the
+// whole file stays as it was. It never writes a zero, or a null, that means "don't know".
 
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -111,6 +111,7 @@ export async function takeReading({ staff, old, readers, now = Date.now() / 1000
   const line = coins.filter(c => money[c.id]).sort((a, b) => (a.old ? secs(a.old.read) : 0) - (b.old ? secs(b.old.read) : 0))
   for (const c of line) try {
     const { sol, others, at } = money[c.id], o = c.old
+    if (o && secs(o.read) > at) throw new Error('what we have is newer')
     let last = o ? o.last : null, lastOther = o ? o.lastOther : null
     // If the money and the shares are exactly what they were, to the last billionth, nobody has traded
     // it and there's nothing to look up. (Curves round every trade in their own favour, so buying and
@@ -125,16 +126,12 @@ export async function takeReading({ staff, old, readers, now = Date.now() / 1000
   } catch (e) { say(`${c.id} keeps its last numbers: ${e.message}`) }
 
   const read = Object.keys(fresh).length
-  if (!read && !price) return { now: old, read: 0 }
+  if (!read) return { now: old, read, of: coins.length }
   const kept = Object.fromEntries(coins.map(c => [c.id, fresh[c.id] || c.old]).filter(([, v]) => v))
   const newest = Math.max(...Object.values(kept).map(v => secs(v.read)))
-  return {
-    read, of: coins.length,
-    now: {
-      read: iso(newest), solUsd: price ? price.usd : old?.solUsd ?? null, solUsdRead: price ? iso(price.at) : old?.solUsdRead ?? null,
-      coins: kept,
-    },
-  }
+  const p = price && !(old && secs(old.solUsdRead) > price.at) ? { solUsd: price.usd, solUsdRead: iso(price.at) }
+    : { solUsd: old?.solUsd ?? null, solUsdRead: old?.solUsdRead ?? null }
+  return { read, of: coins.length, now: { read: iso(newest), ...p, coins: kept } }
 }
 
 // For every coin, whichever of two files read it last.
@@ -158,23 +155,29 @@ ${Object.entries(now.coins).map(([id, v]) => `    ${JSON.stringify(id)}: ${JSON.
 `
 
 async function main(args) {
-  const root = new URL('../', import.meta.url), path = fileURLToPath(new URL('data/now.json', root))
+  const root = new URL('../', import.meta.url), path = fileURLToPath(new URL('data/now.json', root)), dry = args.includes('--dry')
   const staff = JSON.parse(readFileSync(new URL('data/staff.json', root), 'utf8'))
   const open = file => {
     try {
-      const now = JSON.parse(readFileSync(file, 'utf8')), wrong = problemsWith(now, staff, { missing: true })
-      if (wrong.length) { console.log(`not using ${file}: ${wrong[0]}`); return null }
+      const now = JSON.parse(readFileSync(file, 'utf8'))
+      for (const id in now.coins) if (!staff.staff.some(c => c.id === id)) delete now.coins[id] // somebody who has left
+      const wrong = problemsWith(now, staff, { missing: true })
+      if (wrong.length) throw new Error(wrong[0])
       return now
     } catch (e) { console.log(`not using ${file}: ${e.message}`); return null }
   }
-  const other = args.includes('--old') ? open(args[args.indexOf('--old') + 1]) : null
-  const old = newerOf(open(path), other), begun = Date.now()
-  const readers = READERS.map(r => reader(r, { stop: begun + 45000 }))
+  const save = now => { if (!dry) { writeFileSync(path + '.new', written(now)); renameSync(path + '.new', path) } }
+
+  // What we have to fall back on goes in place first, so it's there whatever happens next.
+  const ours = open(path), old = newerOf(ours, args.includes('--old') ? open(args[args.indexOf('--old') + 1]) : null)
+  if (old && (!ours || written(old) !== written(ours))) save(old)
+
+  const begun = Date.now(), readers = READERS.map(r => reader(r, { stop: begun + 45000 }))
   const { now, read, of } = await takeReading({ staff, old, readers, say: console.log })
-  console.log(`read ${read} of ${of ?? 'none'} in ${((Date.now() - begun) / 1000).toFixed(1)} seconds, with ${readers.map(r => `${r.asked} questions to ${r.name}`).join(' and ')}`)
+  console.log(`read ${read} of ${of} in ${((Date.now() - begun) / 1000).toFixed(1)} seconds, with ${readers.map(r => `${r.asked} questions to ${r.name}`).join(' and ')}`)
   const wrong = now ? problemsWith(now, staff, { missing: true }) : ['there are no numbers at all']
   if (wrong.length) { console.log(`not writing that down: ${wrong.join('; ')}`); return 1 }
-  if (!args.includes('--dry')) { writeFileSync(path + '.new', written(now)); renameSync(path + '.new', path) }
+  if (read) save(now)
   return read ? 0 : 1
 }
 
