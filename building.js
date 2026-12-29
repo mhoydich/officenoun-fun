@@ -173,11 +173,11 @@ function look(e) { gaze.x = (e.clientX - shift) / p; gaze.y = (e.clientY + scrol
 for (const w of wings) {
   w.el.addEventListener('pointerdown', e => {
     if (e.button || e.target.closest('.door')) return
-    const now = performance.now(), at = spot(w, e), c = windowAt(w.rows, at.x, at.y, slack(e))
+    const mouse = e.pointerType === 'mouse', now = performance.now(), at = spot(w, e), c = windowAt(w.rows, at.x, at.y, slack(e))
     // A finger that's only stopping the page from rolling doesn't want a file.
-    fingers.set(e.pointerId, { at, c, was: !!c && c.on && now - scrolled > 160, from: [e.clientX, e.clientY], t: now, far: false, seen: now })
+    fingers.set(e.pointerId, { at, c, was: !!c && c.on && (mouse || now - scrolled > 160), from: [e.clientX, e.clientY], t: now, far: false, seen: now })
     look(e)
-    if (c && e.pointerType !== 'mouse') pass(c)
+    if (c && !(mouse && c.on)) pass(c)
   })
   w.el.addEventListener('pointermove', e => {
     const mouse = e.pointerType === 'mouse', now = performance.now()
@@ -186,20 +186,25 @@ for (const w of wings) {
     if (mouse && now - f.seen > 250) f.at = spot(w, e)
     f.seen = now
     if (Math.hypot(e.clientX - f.from[0], e.clientY - f.from[1]) > 9) f.far = true
-    // Every window between here and the last place we saw it, however fast it went.
+    // Every window between here and the last place we saw it, however fast it went. The one it's still
+    // on only counts if the owl's just turned it off.
     const path = e.getCoalescedEvents?.() || [], met = []
-    for (const q of path.length ? path : [e]) { const at = spot(w, q); for (const c of between(w.rows, f.at, at, slack(e))) if (c !== (met.at(-1) || f.c)) met.push(c); f.at = at }
+    for (const q of path.length ? path : [e]) {
+      const at = spot(w, q), moved = at.x !== f.at.x || at.y !== f.at.y
+      for (const c of between(w.rows, f.at, at, slack(e))) if (met.length ? c !== met.at(-1) : c !== f.c || (moved && !c.on)) met.push(c)
+      f.at = at
+    }
     met.forEach((c, i) => pass(c, i))
     if (met.length) f.c = met.at(-1)
     look(e)
   })
   const lift = (e, tap) => {
-    const f = fingers.get(e.pointerId), now = performance.now(), mouse = e.pointerType === 'mouse'
-    if (!mouse || !tap) fingers.delete(e.pointerId)
+    const f = fingers.get(e.pointerId), now = performance.now()
+    if (e.pointerType !== 'mouse' || !tap) fingers.delete(e.pointerId)
     if (!f) return
     // The file waits for the click that comes next, or that click would land on the paper.
     handled = now
-    tapped = tap && f.c && !f.far && now - f.t < 700 && (mouse || f.was) ? f.c : null
+    tapped = tap && f.was && !f.far && now - f.t < 700 ? f.c : null
     f.far = true
   }
   w.el.addEventListener('pointerup', e => lift(e, true))
