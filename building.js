@@ -120,7 +120,10 @@ function climb() {
 
 const ears = makeEars($('sound'))
 const caption = makeCaption({ box: $('caption'), live: $('live'), button: $('open'), idle: () => guard.where(Date.now()) })
-let touched = false, held = null, party = false, passed = -1e9
+let touched = false, held = null, party = false, passed = -1e9, waiting = null
+// On a phone, this far down the screen is as low as a floor can be without the words getting in front of it.
+const sill = () => $('foot').getBoundingClientRect().bottom - 102
+const base = row => row.wing.top + (row.y + row.tall) * p - scrollY
 
 function put(c, on, now = performance.now(), wait = 0) {
   if (c.on === on) return false
@@ -143,7 +146,9 @@ function pass(c, order = 0) {
     if (now - c.ping > 450 && now - c.since > 1000) c.ping = now + wait
     ears.note(c, true, wait)
   }
-  caption.ask({ text: subtitle(c.person), who: c })
+  // The words keep off a floor while there's a finger on it.
+  const line = { text: subtitle(c.person), who: c }
+  if (!view && pressed() && base(c.row) > sill() + 1) waiting = line; else { waiting = null; caption.ask(line) }
   if (fresh && !party && cells.every(q => q.on)) everything()
   wake()
   return fresh
@@ -172,6 +177,14 @@ const fingers = new Map(), gaze = { x: 0, y: 0, at: -1e9 }
 let handled = -1e9, tapped = null
 const spot = (w, e) => ({ x: (e.clientX - shift) / p - bx, y: (e.clientY + scrollY - w.top) / p })
 const slack = e => e.pointerType === 'mouse' ? 1 : 22
+const pressed = () => [...fingers.values()].some(f => !f.mouse)
+// That floor's done, so the next dark one comes to where the finger is. The page never rolls back up.
+function bringUp(row) {
+  const next = rows[row.index + 1]
+  if (view || still.matches || !next || !row.list.every(c => c.on) || next.list.every(c => c.on)) return
+  const by = base(next) - sill()
+  if (by > 0) scrollTo({ top: scrollY + by, behavior: 'smooth' })
+}
 function look(e) { gaze.x = (e.clientX - shift) / p; gaze.y = (e.clientY + scrollY) / p; gaze.at = performance.now(); wake() }
 
 for (const w of wings) {
@@ -179,14 +192,14 @@ for (const w of wings) {
     if (e.button || e.target.closest('.door')) return
     const mouse = e.pointerType === 'mouse', now = performance.now(), at = spot(w, e), c = windowAt(w.rows, at.x, at.y, slack(e))
     // A finger that's only stopping the page from rolling doesn't want a file.
-    fingers.set(e.pointerId, { at, c, was: !!c && c.on && (mouse || now - scrolled > 160), from: [e.clientX, e.clientY], t: now, far: false, seen: now })
+    fingers.set(e.pointerId, { mouse, at, c, was: !!c && c.on && (mouse || now - scrolled > 160), from: [e.clientX, e.clientY], t: now, far: false, seen: now })
     look(e)
     if (c && !(mouse && c.on)) pass(c)
   })
   w.el.addEventListener('pointermove', e => {
     const mouse = e.pointerType === 'mouse', now = performance.now()
     let f = fingers.get(e.pointerId)
-    if (!f) { if (!mouse) return; f = { at: spot(w, e), c: null, from: [e.clientX, e.clientY], t: now, far: true, seen: now }; fingers.set(e.pointerId, f) }
+    if (!f) { if (!mouse) return; f = { mouse, at: spot(w, e), c: null, from: [e.clientX, e.clientY], t: now, far: true, seen: now }; fingers.set(e.pointerId, f) }
     if (mouse && now - f.seen > 250) f.at = spot(w, e)
     f.seen = now
     if (Math.hypot(e.clientX - f.from[0], e.clientY - f.from[1]) > 9) f.far = true
@@ -209,6 +222,8 @@ for (const w of wings) {
     // The file waits for the click that comes next, or that click would land on the paper.
     handled = now
     tapped = tap && f.was && !f.far && now - f.t < 700 ? f.c : null
+    if (waiting) { caption.ask(waiting); waiting = null }
+    if (tap && f.far && f.c && !f.mouse) bringUp(f.c.row)
     f.far = true
   }
   w.el.addEventListener('pointerup', e => lift(e, true))
@@ -453,7 +468,7 @@ if ('ResizeObserver' in window) { const moved = new ResizeObserver(() => { tops(
 const measure = () => `${root.clientWidth} ${layout()} ${big ? innerHeight : ''}`
 let last = measure()
 addEventListener('resize', () => { if (measure() !== last) { lay(); last = measure() } })
-document.fonts?.ready.then(() => { lay(); if (held) bring(held, true) })
+document.fonts?.ready.then(() => { lay(); caption.fit(); if (held) bring(held, true) })
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; wake(); if (Date.now() - asked > HALF_HOUR) count() })
 setInterval(count, HALF_HOUR)
 if (hashed()) route(true)
