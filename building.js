@@ -75,6 +75,7 @@ function lay() {
   bx = view === 'side' ? wide - WIDE - Math.ceil(parseFloat(getComputedStyle(words).marginRight) / p) : Math.floor((wide - WIDE) / 2)
   shift = Math.round((vw - wide * p) / 2)
   root.style.setProperty('--mid', shift + (bx + WIDE / 2) * p + 'px')
+  road()
   // The words get whatever they need, and the roof comes in under them on a whole dot.
   words.style.minHeight = ''
   if (!view) words.style.minHeight = Math.ceil(Math.max(words.offsetHeight + 12, innerHeight * 0.4) / p) * p + 'px'
@@ -86,8 +87,8 @@ function lay() {
   // The town keeps its lights out of the words.
   const horizon = view ? Math.round(Math.max(tall * 0.62, foot + 14)) : roofline - 4
   const keep = [...words.children].map(el => { const r = el.getBoundingClientRect(); return [r.left / p, (r.top + scrollY) / p, r.right / p, (r.bottom + scrollY) / p] })
-  const corner = Math.round(32 / p)
-  sky.lay({ width: wide, clear: Math.floor(vw / p), height: tall, horizon, tall: view ? horizon : roofline, big: !!view, keep, glide: view === 'side' ? 0.04 : big ? 0.17 : 0.2, moonAt: big ? [Math.round(bx + WIDE + (wide - bx - WIDE) * 0.52), Math.round(horizon * 0.3)] : [corner + 5, corner + 3] })
+  const corner = Math.round(32 / p), notch = view ? 0 : Math.round((parseFloat(getComputedStyle(words).paddingTop) - 64) / p)
+  sky.lay({ width: wide, clear: Math.floor(vw / p), height: tall, horizon, tall: view ? horizon : roofline, big: !!view, keep, glide: view === 'side' ? 0.04 : big ? 0.17 : 0.2, moonAt: big ? [Math.round(bx + WIDE + (wide - bx - WIDE) * 0.52), Math.round(horizon * 0.3)] : [corner + 5, corner + notch + 3] })
   size($('far')); size($('near'))
 
   wings[0].scene = makeScene(wings[0].canvas, wings[0].rows, bx, g => {
@@ -107,14 +108,23 @@ function lay() {
 }
 // How far down the page each part of the building starts. Opening the board pushes the basement down.
 function tops() { for (const w of wings) w.top = w.canvas.getBoundingClientRect().top + scrollY }
+// There's room for both of the things written on the road, unless somebody likes their words bigger. Then they go
+// under it, one below the other.
+function road() {
+  const lines = ['#board summary', '#out a'].map(q => document.querySelector(q)).map(el => { const r = document.createRange(); r.selectNodeContents(el); return [...r.getClientRects()] })
+  const long = lines.flat().reduce((sum, r) => sum + r.width, 0), tall = Math.max(...lines.flat().map(r => r.height)), mid = parseFloat(root.style.getPropertyValue('--mid'))
+  root.classList.toggle('crowded', long + 8 > Math.min(root.clientWidth, mid + 86 * p) - mid + 82 * p || tall > 25 * p - 6)
+}
 // The further down the page, the nearer the ground. Where there's reading to be done, the line at the foot keeps out of it,
-// and it does that sooner when all it has to say is where the owl is. After the last word it's back, and it's the way up.
+// and it does that sooner when all it has to say is where the owl is. That goes for the words at the top as well, when
+// they're so big or the screen's so low that they come down to it. After the last word it's back, and it's the way up.
 function climb() {
   const board = $('board'), names = board.querySelector('.felt').getBoundingClientRect(), ends = wings[1].top + plans.down.tall * p - scrollY
   const reading = ends < innerHeight / 2 || (board.open && names.top < innerHeight - 60 && names.bottom > innerHeight - 20), last = scrollY + innerHeight > root.scrollHeight - 90
   sky.climb((wings[0].top - scrollY) / p + plans.up.ground - sky.horizon)
   root.classList.toggle('away', scrollY > 40)
-  root.classList.toggle('deep', !last && (reading || (!chasing && ends < innerHeight - 50)))
+  const under = !big && $('words').lastElementChild.getBoundingClientRect().bottom > $('foot').getBoundingClientRect().bottom - 38
+  root.classList.toggle('deep', !last && (reading || under || (!chasing && ends < innerHeight - 50)))
   if (reading && performance.now() - passed > 700) caption.rest()
   scrolled = performance.now(); skyDue = 0; wake()
 }
@@ -563,7 +573,7 @@ $('board').open = false
 keepStill(still.matches); still.addEventListener?.('change', () => { keepStill(still.matches); wake() })
 rove(Date.now()); lay(); caption.idle(); setInterval(() => caption.idle(), 1000)
 addEventListener('scroll', () => { if (!across.moved()) climb() }, { passive: true })
-if ('ResizeObserver' in window) { const moved = new ResizeObserver(() => { if (across.busy) return; tops(); climb() }); moved.observe($('words')); moved.observe($('lobby')) }
+if ('ResizeObserver' in window) { const moved = new ResizeObserver(() => { if (across.busy) return; tops(); climb(); requestAnimationFrame(() => { road(); caption.fit() }) }); moved.observe($('words')); moved.observe($('lobby')) }
 // A phone's address bar comes and goes. That isn't a new size.
 const measure = () => `${root.clientWidth} ${layout()} ${big ? innerHeight : ''}`
 let last = measure()

@@ -76,8 +76,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
     const named = el('h2', { id: 'file-name', tabIndex: -1, ...(p.lang ? { lang: p.lang } : {}) }, p.name)
 
     return el('div', { class: 'paper' },
-      back('back'),
-      el('div', { class: 'top' }, shot, el('div', {}, named, p.say && el('p', { class: 'means' }, p.say), p.ticker !== p.name && el('p', { class: 'ticker' }, p.ticker))),
+      el('div', { class: 'top' }, shot, el('div', {}, back('back'), named, p.say && el('p', { class: 'means' }, p.say), p.ticker !== p.name && el('p', { class: 'ticker' }, p.ticker))),
       el('p', { class: 'joke' }, joke(p)),
       el('p', { class: 'ways send' }, send, status),
       el('dl', {},
