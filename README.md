@@ -32,7 +32,7 @@ The tools need Node 24. The two that draw need Python 3 with Pillow and numpy.
 
     node tools/read.mjs
 
-That reads the Solana blockchain and writes `data/now.json`. It asks two public readers: PublicNode's, and Solana's own when the first can't answer. There's no key, no account and no wallet involved, and it can't buy, sell or sign anything. It takes about five seconds.
+That reads the Solana blockchain and writes `data/now.json`. It asks two public readers: PublicNode's, and Solana's own when the first can't answer. There's no key, no account and no wallet involved, and it can't buy, sell or sign anything. It takes a few seconds, and stops by itself after 45.
 
 For each coin it works out:
 
