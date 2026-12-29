@@ -17,6 +17,30 @@ export function inside(now, id) {
   const v = now?.coins?.[id], kind = v && KINDS.find(k => k in v), usd = now?.[`${kind}Usd`]
   return kind && usd > 0 ? { much: v[kind], kind, cents: centsOf(v[kind], usd), read: Date.parse(v.read || now.read), priced: Date.parse(now[`${kind}UsdRead`]) } : null
 }
+// The numbers go through this before anybody sees them. Whatever can't be right is left out, as if nobody had read it,
+// so one bad number can't spoil the rest. If there's nothing in there at all, it says so with null.
+const HOUR = 3600000, number = n => Number.isFinite(n) && n >= 0
+const time = t => typeof t === 'string' && /^\d{4}-\d\d-\d\dT/.test(t) ? Date.parse(t) : NaN
+// In dollars. Nobody here has anything like that in them, and the page couldn't lay it all out if they had.
+const MOST = 1e6
+export function tidy(said) {
+  if (!said || typeof said.coins !== 'object' || !said.coins) return null
+  const now = { ...said, coins: {} }
+  if (!time(said.read)) delete now.read
+  for (const kind of KINDS) {
+    const usd = `${kind}Usd`, when = `${usd}Read`
+    if (!number(said[usd]) || !said[usd] || !time(said[when])) { delete now[usd]; delete now[when] }
+  }
+  for (const [id, v] of Object.entries(said.coins)) {
+    const kind = v && typeof v === 'object' && KINDS.find(k => k in v), read = kind && time(v.read ?? said.read)
+    if (!read || !number(v[kind]) || v[kind] * (now[`${kind}Usd`] || 0) > MOST) continue
+    const c = now.coins[id] = { ...v }
+    if (!(number(v.others) && v.others <= 1)) c.others = null
+    // Nobody can have traded it after we looked.
+    for (const trade of ['last', 'lastOther']) if (trade in v && !(time(v[trade]) <= read + HOUR)) c[trade] = null
+  }
+  return now
+}
 // What's on several desks, put together. Every desk's is already a whole number of cents, so the tin has exactly what they add up to.
 export const together = desks => desks.reduce((sum, held) => sum + held.cents, 0)
 export function say(cents) {

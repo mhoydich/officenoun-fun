@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { makeGuard } from '../js/guard.js'
-import { change, inside, together } from '../js/money.js'
+import { change, inside, tidy, together } from '../js/money.js'
 import { ROUND } from '../js/owl.js'
 import { basement, tower } from '../js/plan.js'
 import * as scene from '../js/scene.js'
@@ -52,6 +52,42 @@ test('numbers from before the new desks still work, and the page says it could n
   const { solUsd, solUsdRead, read } = now, old = { read, solUsd, solUsdRead, coins: Object.fromEntries(Object.entries(now.coins).filter(([, c]) => 'sol' in c)) }
   for (const c of staff) assert.equal(Boolean(inside(old, c.id)), Boolean(old.coins[c.id]), c.id)
   assert.deepEqual(onDesk(find('OFFICEDESK-BASE'), inside(old, 'OFFICEDESK-BASE')), ['', '', ''])
+})
+
+// Made-up numbers for everybody, so these don't depend on what's really in there today.
+const good = { read: '2026-12-29T09:20:00Z', solUsd: 60, solUsdRead: '2026-12-29T09:19:00Z', ethUsd: 1500, ethUsdRead: '2026-12-29T09:19:00Z', bnbUsd: 450, bnbUsdRead: '2026-12-29T09:19:00Z', coins: Object.fromEntries(staff.filter(c => c.kind !== 'old').map((c, i) => [c.id, {
+  [c.chain === 'Solana' ? 'sol' : c.chain === 'BNB Chain' ? 'bnb' : 'eth']: i % 7 / 90, others: i % 5 / 4, last: i % 6 ? '2026-12-29T08:13:00Z' : null, lastOther: i % 6 === 1 ? '2026-12-29T08:13:00Z' : null, read: '2026-12-29T09:20:00Z' }])) }
+
+test('numbers that are any good get to the page just as they are', () => {
+  assert.deepEqual(tidy(good), good)
+  // A desk on another chain doesn't always know when it was last traded, and that isn't the same as never.
+  const { last, ...lost } = good.coins['OFFICEDESK-BNB'], some = { ...good, coins: { 'OFFICEDESK-BNB': { ...lost, mark: '1 2 3' } } }
+  assert.deepEqual(tidy(some), some)
+})
+
+test("rubbish in the numbers never gets as far as the page, and doesn't spoil the rest", () => {
+  // Everything the page says about anybody, going by whatever it's been given. It mustn't fall over or say anything daft.
+  const DAFT = /NaN|undefined|null|infinity|invalid|object|\$-|-\d+(\.\d+)? (cents|sol|eth|bnb)|e\+/i
+  const say = n => staff.map(c => {
+    const held = inside(n, c.id), v = n.coins[c.id]
+    const said = [...onDesk(c, held), held && inIt(c, held), held && read(held.read, held.priced, held.kind), held && counted([held]), v?.last && day(Date.parse(v.last)), v?.lastOther && day(Date.parse(v.lastOther))]
+    for (const text of said) if (text) assert.doesNotMatch(text, DAFT, c.id)
+    return held
+  })
+  const each = change => ({ ...good, coins: Object.fromEntries(Object.entries(good.coins).map(([id, v]) => [id, change(v)])) }), every = value => each(v => Object.fromEntries(Object.keys(v).map(k => [k, value])))
+  const top = more => ({ ...good, ...more }), dates = value => ({ solUsdRead: value, ethUsdRead: value, bnbUsdRead: value })
+  for (const nothing of [null, undefined, '', 'hello', 5, true, [], {}, { coins: null }, { coins: 'x' }]) assert.equal(tidy(nothing), null)
+  for (const useless of [each(() => null), each(() => 5), each(() => []), each(() => 'x'), every('abc'), every(null), every(-3), every(1e30), every([]), every({}), top({ coins: [1, 2, 3] }), top({ solUsd: 'lots', ethUsd: 0, bnbUsd: -5 }), top({ solUsd: null, ethUsd: NaN, bnbUsd: Infinity }), top(dates('noon')), top(dates(5)), each(v => ({ ...v, read: 'yesterday' })), each(v => ({ ...v, read: 7 }))])
+    assert.deepEqual(say(tidy(useless)).filter(Boolean), [], JSON.stringify(useless).slice(0, 200))
+  // The money's all right in these, and only the rest of it is wrong.
+  for (const bad of ['x', 3, null, {}, '2099-01-01T00:00:00Z', '<b>hi</b>']) {
+    const n = tidy(each(v => ({ ...v, last: bad, lastOther: bad, others: bad === 3 ? 3 : 'x' })))
+    assert.equal(say(n).filter(Boolean).length, 67)
+    for (const v of Object.values(n.coins)) assert.deepEqual([v.last, v.lastOther, v.others], [null, null, null])
+  }
+  // One that's broken, and everybody else is as they were.
+  const { PING, ...others } = tidy({ ...good, coins: { ...good.coins, PING: { sol: 'x' }, constructor: 5, SOMEBODY: null } }).coins, { PING: was, ...rest } = good.coins
+  assert.equal(PING, undefined); assert.ok(was); assert.deepEqual(others, rest)
 })
 
 test('nobody has more change than fits in their window, however much there is of it', () => {

@@ -10,7 +10,7 @@ import { makeAcross } from './js/across.js'
 import { makeCaption } from './js/caption.js'
 import { between, windowAt } from './js/finger.js'
 import { makeGuard } from './js/guard.js'
-import { inside, together } from './js/money.js'
+import { inside, tidy, together } from './js/money.js'
 import { keepStill, swing } from './js/lights.js'
 import { SCORE, ready } from './js/sound.js'
 import { makeEars } from './js/ears.js'
@@ -526,12 +526,15 @@ const tin = makeTin($('tin'), ears, () => still.matches)
 let money = null, asked = -1e9
 async function count() {
   asked = Date.now()
-  try { money = await read('data/now.json', { cache: 'no-cache' }) } catch { return }
+  const said = await read('data/now.json', { cache: 'no-cache' }).then(tidy).catch(() => null)
+  if (!said) return
+  money = said
   for (const c of cells) {
-    const v = money.coins?.[c.id]
+    const v = money.coins[c.id]
     if (!v) continue
     change(c, inside(money, c.id)?.cents || 0); c.row.key = null
-    c.real = !!v.lastOther && Date.now() - Date.parse(v.lastOther) < DAY
+    // A clock that's slow can't be right about what day it is, if it says it's before we looked.
+    c.real = !!v.lastOther && Math.max(Date.now(), Date.parse(money.read) || 0) - Date.parse(v.lastOther) < DAY
     if (c.real && !c.on) { const now = performance.now(); put(c, true, now - 5000); c.blink = now + 900 + c.own * 3000 }
   }
   layTin(); file.again(); caption.again(); wake()
