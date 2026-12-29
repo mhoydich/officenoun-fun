@@ -95,8 +95,26 @@ test('every address is the one in the second copy', () => {
   assert.deepEqual(Object.fromEntries(staff.map(c => [c.id, same(c)])), copy)
 })
 
+test('everybody is called what their coin is called', () => {
+  // Read off the chain on December 29, 2026, and not by our own reader. The old ones call themselves
+  // something long, so they go by a shorter name here.
+  const { names } = json('saved/says.json')
+  assert.deepEqual(Object.fromEntries(staff.filter(c => c.kind !== 'old').map(c => [c.id, c.name])), Object.fromEntries(Object.entries(names).map(([id, name]) => [id, name.toLowerCase()])))
+})
+
+test('how many of the old ones there are, and how many have left, is what the chain says', () => {
+  // `out` is how many aren't in a wallet of the office's. All of CALI left on the day it was made, and
+  // ELSEG has only ever moved from one of our wallets to another.
+  const { old } = json('saved/says.json')
+  assert.deepEqual(Object.fromEntries(staff.filter(c => c.kind === 'old').map(c => [c.id, { made: c.made, out: c.out }])), old)
+})
+
+test('nothing anybody says goes out of date', () => {
+  for (const c of staff) assert.doesNotMatch(c.line, /\b(next|this|last) (week|month|year)\b|\b(today|tonight|tomorrow)\b/, c.id)
+})
+
 test('every link goes to the right coin', () => {
-  const PLACES = { Solana: a => `https://solscan.io/token/${a}`, Ethereum: a => `https://etherscan.io/token/${a}`, Tezos: a => `https://tzkt.io/${a}/tokens/0` }
+  const PLACES = { Solana: a => `https://solscan.io/token/${a}`, Ethereum: a => `https://etherscan.io/token/${a}`, Tezos: a => `https://tzkt.io/${a}` }
   for (const c of staff) {
     assert.equal(c.chainLink, PLACES[c.chain](c.address), c.id)
     // Everything on Solana is on pump.fun, except for one that isn't.
