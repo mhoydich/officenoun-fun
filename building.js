@@ -587,7 +587,7 @@ if ('ResizeObserver' in window) { const moved = new ResizeObserver(() => { if (a
 // A phone's address bar comes and goes. That isn't a new size.
 const measure = () => `${root.clientWidth} ${layout()} ${big ? innerHeight : ''}`
 let last = measure()
-addEventListener('resize', () => { if (measure() !== last) { across.come(true); lay(); last = measure() } else across.settle() })
+addEventListener('resize', () => { if (measure() !== last) { across.come(true); lay(); last = measure(); if (held) bring(held, true) } else across.settle() })
 document.fonts?.ready.then(() => { lay(); caption.fit(); if (held) bring(held, true); else if (guest) face(guest.row, 0.42, 'instant') })
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; wake(); if (Date.now() - asked > HALF_HOUR) count() })
 setInterval(count, HALF_HOUR)
