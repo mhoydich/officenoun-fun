@@ -1,0 +1,38 @@
+# Sees to it that the numbers are read again every half hour. What it does when the time's up is in tools/clock.mjs.
+#
+# The waiting is done by the environment. half-an-hour has a wait timer of 30 minutes on it, in the repository's
+# settings, and GitHub doesn't find this a machine until that's gone off. If there's no wait timer, the numbers are
+# read once and that's that.
+name: clock
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # This is only for starting it again if it ever stops. GitHub gets round to it a few times a day.
+    - cron: "28 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: half-an-hour
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Read the numbers again, and wind the clock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/clock.mjs
