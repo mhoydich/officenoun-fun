@@ -1,6 +1,6 @@
 // The building. Puts the pictures, the lights, the sound and the words together, and listens for fingers.
-import { sheet } from './js/paint.js'
-import { LOBBY, ROOF, SLAB, WIDE, basement, tower } from './js/plan.js'
+import { clamp, sheet } from './js/paint.js'
+import { CEILING, LOBBY, ROOF, SLAB, WIDE, basement, tower } from './js/plan.js'
 import { roof, shell, sign } from './js/tower.js'
 import { BOARD, CLOCK, OWLDESK, block, counter, earth, hands, lobby, pavement, storage } from './js/street.js'
 import { beatAt, cell, change, dance, lands, level, lit, makeScene, setOff, sunk } from './js/scene.js'
@@ -375,11 +375,12 @@ const file = makeFile({
   // No picture we can use means a photo of them at their desk.
   drawn(who) { const c = byId.get(who.id), [s, g] = sheet(34, 34); g.drawImage(lit(c), -Math.max(0, Math.min(c.w - 34, c.room.nx - 1)), 1 - c.room.ny); return s },
   go: id => { history.replaceState(history.state, '', '#' + encodeURIComponent(id)); route() },
+  // The building's on its way back to where it was before the paper's all the way off it.
+  going: ms => { if (held && held === came?.c) glide(came.y, ms) },
   gone() {
     const c = held, from = came, back = c && from && c === from.c; held = came = null
     if (location.hash.length > 1 && !history.state?.sent) { if (history.state?.file) { going = performance.now(); history.back() } else history.replaceState(null, '', location.pathname + location.search) }
     ;(back && from.by || c?.button)?.focus({ preventScroll: true })
-    if (back) scrollTo({ top: from.y, behavior: calmly() })
     if (owed) { owed = false; later(() => { if (!party && !file.who && cells.every(q => q.on)) everything() }, 500) }
   },
 })
@@ -402,9 +403,19 @@ function route() {
   file.open(c.person)
   bring(c)
 }
-// Keeps whoever it is in sight, over the top of the paper or beside it.
+// Rolls the page to somewhere near in exactly this long. Anything further off is just there, or it'd be a lot of bright floors going past.
+let rolling = 0
+function glide(to, ms) {
+  const from = scrollY, t0 = performance.now(), jump = top => scrollTo({ top, behavior: 'instant' })
+  cancelAnimationFrame(rolling)
+  if (!ms || Math.abs(to - from) > innerHeight * 1.2) return jump(to)
+  const roll = now => { const t = clamp((now - t0) / ms); jump(from + (to - from) * t * t * (3 - 2 * t)); if (t < 1) rolling = requestAnimationFrame(roll) }
+  rolling = requestAnimationFrame(roll)
+}
+// Keeps whoever it is in sight, over the top of the paper or beside it. On a phone that's one whole floor, with the concrete round it.
 function bring(c, now) {
-  const { wing, y, tall } = c.row, top = view ? wing.top + (y + tall / 2) * p - innerHeight / 2 : wing.top + (y - SLAB - 2) * p
+  const { wing, y, tall } = c.row, top = view ? wing.top + (y + tall / 2) * p - innerHeight / 2 : wing.top + (y - (wing === wings[0] ? SLAB : CEILING + 1)) * p
+  cancelAnimationFrame(rolling)
   scrollTo({ top: Math.max(0, top), behavior: now ? 'instant' : calmly() })
 }
 // This much of the screen's above the middle of a floor, but there's always some of the building left in the lower half.
@@ -493,7 +504,7 @@ function eyes(c, now) {
   // Nobody nods off with a finger near, but once they've gone it takes a light to wake them.
   if (ago < 300 && Math.hypot(dx, dy) < 56 && dozing(c, now) < 4) c.near = now
   if (caught >= 0) c.lid = dozing(c, now)
-  if (c.lid && (caught < 0 || !c.on)) { c.gx = c.gy = 1; return false }
+  if (c.lid) { c.gx = c.gy = 1; return false }
   if (caught < STARTLED || ago < 1500 + c.own * 1500) { c.gx = dx < -9 ? 0 : dx > 9 ? 2 : 1; c.gy = dy < -15 ? -1 : dy > 17 ? 1 : 0 }
   else {
     // Back to work, which is mostly looking down.
