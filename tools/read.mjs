@@ -51,30 +51,44 @@ async function readMoney(coins, readers, now, say) {
   let price = null
   for (const r of readers) {
     let misses = 0
-    if (!price) try { const { got, at } = await accounts(r, [PYTH_SOL, ORCA_SOL], now); price = { usd: priceOfSol(got, at), at } } catch (e) { say(`no price of SOL from ${r.name}: ${e.message}`) }
-    for (const group of inGroups(coins.filter(c => !money[c.id]), r.most - 1)) {
-      if (misses >= 4) break // it's having a bad day, so leave it alone
-      try {
-        const { got, at } = await accounts(r, group.flatMap(accountsOf), now)
-        for (const c of group) try { money[c.id] = { ...whatsInIt(c.place, got), at } } catch (e) { say(`${c.id}: ${e.message}`) }
-      } catch (e) { misses++; say(`${group.map(c => c.id).join(' and ')} not read by ${r.name}: ${e.message}`) }
+    const ask = async wanted => { try { return await accounts(r, wanted, now) } catch (e) { misses++; say(`${r.name} didn't answer: ${e.message}`) } }
+    if (!price) {
+      const p = await ask([PYTH_SOL, ORCA_SOL])
+      if (p) try { price = { usd: priceOfSol(p.got, p.at), at: p.at } } catch (e) { say(`no price of SOL from ${r.name}: ${e.message}`) }
     }
+    for (const group of inGroups(coins.filter(c => !money[c.id]), r.most - 1)) {
+      if (misses > 1) break // it's having a bad day, so leave it alone and ask the next one
+      const a = await ask(group.flatMap(accountsOf))
+      if (a) for (const c of group) try { money[c.id] = { ...whatsInIt(c.place, a.got), at: a.at } } catch (e) { say(`${c.id}: ${e.message}`) }
+    }
+    r.down = misses > 1
   }
   return { money, price }
 }
 
 // ---------------------------------------------------------------- the trades
 
+// Whether a list of transactions goes right up to the numbers we have. The newest one that touched the
+// curve's coins has to have left just as many as we counted there.
+async function goesUpTo(coins, list, look) {
+  for (const t of list) { const { after } = await look(t); if (after?.coins !== undefined) return after.coins === coins }
+  return false
+}
+
 // The last trade by anybody and the last by somebody else, going back as far as `since`. The first
 // reader goes back as far as it remembers, and the next one carries on from there if it has to.
-async function readTrades(c, since, at, readers, say) {
+//
+// A server's lists can be a few seconds behind its accounts. If we believed one that's behind, we'd miss a
+// trade and never look again, because next time the money would be the same. So `coins` is how many should
+// be in the curve after the newest transaction, or null when any list will do.
+async function readTrades(c, since, at, coins, readers, say) {
   const found = { last: null, lastOther: null }
   let opened = 0, before, why = new Error('nobody remembers that far back')
   const done = () => {
     say(`${c.id}: opened ${opened}, last trade ${found.last ? iso(found.last) : 'none'}, by somebody else ${found.lastOther ? iso(found.lastOther) : 'none'}`)
     return found
   }
-  for (const r of readers) try {
+  for (const r of readers) if (!r.down) try {
     const memory = await r.remembers(), seen = {}
     const look = t => seen[t.signature] ??= r.ask('getTransaction', [t.signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 1 }]).then(tx => {
       if (!tx) throw new Error(`${r.name} doesn't have one of its own transactions`)
@@ -86,7 +100,9 @@ async function readTrades(c, since, at, readers, say) {
       if (page > 9) throw new Error('too much has happened to look through')
       const some = await r.ask('getSignaturesForAddress', [c.place.curve, { limit: 1000, ...(before && { before }) }])
       const back = found.last ? Math.max(since, at - DAY) : since
-      const here = await lastTrades(some.filter(t => !t.err && t.blockTime >= back && t.blockTime <= at), look, at - DAY)
+      const list = some.filter(t => !t.err && t.blockTime >= back && t.blockTime <= at)
+      if (!before && coins !== null && !await goesUpTo(coins, list, look)) throw new Error(`${r.name}'s list isn't up to date yet`)
+      const here = await lastTrades(list, look, at - DAY)
       found.last ??= here.last; found.lastOther ??= here.lastOther
       const oldest = some.at(-1)
       if (found.lastOther || oldest && (oldest.blockTime < since || found.last && oldest.blockTime < at - DAY)) return done()
@@ -101,23 +117,26 @@ async function readTrades(c, since, at, readers, say) {
 // ---------------------------------------------------------------- the whole reading
 
 // Takes the staff list and the last numbers, and gives back the new ones.
-export async function takeReading({ staff, old, readers, now = Date.now() / 1000, say = () => {} }) {
+export async function takeReading({ staff, old, readers, now = Date.now() / 1000, say = () => {}, roll = Math.random }) {
   const coins = staff.staff.filter(c => c.chain === 'Solana').map(c => ({ ...c, place: placeOf(c, OFFICE), old: old?.coins?.[c.id] }))
   const { money, price } = await readMoney(coins, readers, now, say)
   const fresh = {}
 
-  // One at a time, and the ones that have waited longest go first, so if we run out of time it's a
-  // different coin that waits each time.
-  const line = coins.filter(c => money[c.id]).sort((a, b) => (a.old ? secs(a.old.read) : 0) - (b.old ? secs(b.old.read) : 0))
+  // One at a time, and in a different order every time, so if we run out of time it isn't always the same
+  // ones that wait.
+  const line = coins.filter(c => money[c.id]).map(c => [roll(), c]).sort((a, b) => a[0] - b[0]).map(([, c]) => c)
   for (const c of line) try {
-    const { sol, others, at } = money[c.id], o = c.old
+    const { sol, others, coins: left, at } = money[c.id], o = c.old
     if (o && secs(o.read) > at) throw new Error('what we have is newer')
     let last = o ? o.last : null, lastOther = o ? o.lastOther : null
     // If the money and the shares are exactly what they were, to the last billionth, nobody has traded
     // it and there's nothing to look up. (Curves round every trade in their own favour, so buying and
     // selling the same coins never leaves things quite as they were.)
     if (!o || o.sol !== sol || o.others !== others) {
-      const found = await readTrades(c, o ? secs(o.read) - 10 * 60 : secs(c.started) - 60, at, readers, say)
+      // A list that still doesn't fit after an hour isn't slow. Somebody has given the curve something
+      // without going through it, and that's no reason to wait.
+      const strict = o && o.sol !== sol && at - secs(o.read) < 60 * 60
+      const found = await readTrades(c, o ? secs(o.read) - 10 * 60 : secs(c.started) - 60, at, strict ? left : null, readers, say)
       if (found.last && !(last && secs(last) > found.last)) last = iso(found.last)
       if (found.lastOther) lastOther = iso(found.lastOther)
     }

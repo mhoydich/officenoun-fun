@@ -125,8 +125,37 @@ test('a trade from before the first server can remember is found by asking the s
 
 test('something newer than the numbers waits for next time', async () => {
   const { chain, first } = await started()
-  chain.at(chain.now + 1800).move('REPLYALL', { coins: 700, sol: 0.0001 }).move('REPLYALL', { who: 'the future', at: chain.now + 20, coins: 5, sol: 0.0001 })
-  assert.equal((await take(chain, first)).now.coins.REPLYALL.last, iso(chain.now - 60))
+  chain.at(chain.now + 1800).move('REPLYALL', { coins: 700, sol: 0.0001 })
+  const right = truth(chain), before = { ...chain.got }, then = { change: () => before }
+  chain.move('REPLYALL', { who: 'the future', at: chain.now + 20, coins: 5, sol: 0.0001 })
+  assert.deepEqual((await take(chain, first, two(chain, then, then))).now.coins, right)
+})
+
+test("a list that's behind the money isn't believed", async () => {
+  const { chain, first } = await started(), late = { behind: 100 }
+  chain.at(chain.now + 1800).move('REPLYALL', { who: OFFICE, coins: 700, sol: 0.0001, at: chain.now - 700 }).move('REPLYALL', { coins: 9, sol: 0.0001 })
+  // The other server's list is up to date, so that one's used.
+  assert.deepEqual((await take(chain, first, two(chain, late))).now.coins, truth(chain))
+  // Neither is, so the coin waits, and the trade isn't lost.
+  const { now } = await take(chain, first, two(chain, late, late))
+  assert.deepEqual(now.coins, { ...truth(chain), REPLYALL: first.coins.REPLYALL })
+  assert.deepEqual((await take(chain.at(chain.now + 1800), now)).now.coins, truth(chain))
+})
+
+test('money dropped into the pool without a word holds things up for an hour and no longer', async () => {
+  const { chain, first } = await started(), box = chain.places[BUSY].solVault
+  put(chain.at(chain.now + 1800).got, box, 64, Math.round(first.coins[BUSY].sol * 1e9) + 5e6)
+  const { now } = await take(chain, first)
+  assert.deepEqual(now.coins[BUSY], first.coins[BUSY])
+  assert.deepEqual((await take(chain.at(chain.now + 1800), now)).now.coins, truth(chain))
+})
+
+test('a server that never answers is left alone after two tries', async () => {
+  const { chain, first } = await started()
+  chain.at(chain.now + 1800).move('HEARTBEAT', { coins: 700, sol: 0.0001 })
+  const readers = two(chain, { fail: () => 'silence' })
+  assert.deepEqual((await take(chain, first, readers)).now.coins, truth(chain))
+  assert.deepEqual(readers[0].questions, { getMultipleAccounts: 2 })
 })
 
 test('one server is down, and the other does the work', async () => {
@@ -204,19 +233,20 @@ test('an answer from before the one we have changes nothing', async () => {
   assert.equal(read, 0); assert.equal(now, first)
 })
 
-test('when time runs out, the ones that have waited longest go first next time', async () => {
-  const { chain, first } = await started()
-  const fresh = async old => {
+test("when there's never enough time for everybody, everybody still gets a turn", async () => {
+  const { chain, first } = await started(), roll = dice(1), had = new Set()
+  let old = first
+  for (let i = 0; i < 20; i++) {
     chain.at(chain.now + 1800)
     for (const id of IDS) chain.move(id, { coins: 700, sol: 0.0001 })
     // Only enough answers for the money and a few coins' trades.
-    const readers = two(chain, { fail: (method, params, n) => n > 11 && 500 }, { fail: method => method !== 'getMultipleAccounts' && 500 })
-    const { now } = await take(chain, old, readers)
-    return [now, IDS.filter(id => now.coins[id].read === iso(chain.now))]
+    const readers = two(chain, { fail: (method, params, n) => n > 13 && 500 }, { fail: method => method !== 'getMultipleAccounts' && 500 })
+    const { now, read } = await takeReading({ staff, old, readers, now: chain.now, roll })
+    assert.ok(read > 0 && read < 8)
+    for (const id of IDS) if (now.coins[id].read === iso(chain.now)) { had.add(id); assert.deepEqual(now.coins[id], chain.truth(id)) } else assert.deepEqual(now.coins[id], old.coins[id])
+    old = now
   }
-  const [second, some] = await fresh(first), [, others] = await fresh(second)
-  assert.ok(some.length && others.length)
-  assert.deepEqual(some.filter(id => others.includes(id)), [])
+  assert.equal(had.size, 8)
 })
 
 test('after the last moment nothing more is asked', async () => {

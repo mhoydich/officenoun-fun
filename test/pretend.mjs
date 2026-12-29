@@ -91,8 +91,12 @@ export class Chain {
 
   knock(id, times, from, every = 1) { for (let i = 0; i < times; i++) this.move(id, { who: 'robot', at: from + i * every }); return this }
 
-  // Somebody to ask. `back` is how many seconds it remembers. `fail` can return a status, or 'nonsense'.
-  server({ name = 'first', most = 10, back = Infinity, fail = () => 0, stop, change = got => got } = {}) {
+  // Somebody to ask.
+  //   back     how many seconds it remembers
+  //   behind   how many seconds late its lists are. Below zero they have everything, even the future
+  //   fail     returns a status, or 'nonsense', or 'silence', which is no answer at all
+  //   change   what it does to the accounts before it hands them over
+  server({ name = 'first', most = 10, back = Infinity, behind = -HOUR, fail = () => 0, stop, change = got => got } = {}) {
     const asked = {}
     let questions = 0
     const answers = {
@@ -102,7 +106,7 @@ export class Chain {
         return { context: { slot: 1 }, value: list.map(a => got[a] || null) }
       },
       getSignaturesForAddress: ([address, { limit, before }]) => {
-        const all = (this.list[address] || []).filter(t => t.blockTime >= this.now - back).reverse()
+        const all = (this.list[address] || []).filter(t => t.blockTime >= this.now - back && t.blockTime <= this.now - behind).reverse()
         const from = before ? all.findIndex(t => t.signature === before) + 1 : 0
         if (before && !from) return [] // it has never heard of that one, and says nothing
         return all.slice(from, from + limit).map(({ signature, blockTime, err }) => ({ signature, blockTime, err }))
@@ -111,14 +115,15 @@ export class Chain {
       getFirstAvailableBlock: () => back === Infinity ? 0 : 7,
       getBlockTime: () => this.now - back,
     }
-    const fetch = async (url, { body }) => {
+    const fetch = async (url, { body, signal }) => {
       const { method, params } = JSON.parse(body), trouble = fail(method, params, ++questions)
       asked[method] = (asked[method] || 0) + 1
+      if (trouble === 'silence') return new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason)))
       if (trouble === 'nonsense') return new Response('<html>back soon</html>')
       if (trouble) return new Response('no', { status: trouble })
       try { return Response.json({ jsonrpc: '2.0', id: 1, result: answers[method](params) }) } catch (e) { return Response.json({ error: { message: e.message } }) }
     }
-    return Object.assign(reader({ name, url: 'https://nowhere.invalid', most, pause: 0 }, { fetch, rest: 1, stop }), { questions: asked })
+    return Object.assign(reader({ name, url: 'https://nowhere.invalid', most, pause: 0 }, { fetch, rest: 1, patience: 30, stop }), { questions: asked })
   }
 }
 

@@ -135,7 +135,8 @@ function holds(account, kind, mint) {
   return u64(b, 64)
 }
 
-// The money that's really in a coin, in lamports (a billion to a SOL), and how its coins are shared out.
+// The money that's really in a coin, in SOL, how much of the coin is somebody else's, and how many coins
+// are still in the curve or the pool, in millionths.
 export function whatsInIt(place, got) {
   const kind = place.type === 'meteora' ? PROGRAM.token : PROGRAM.token2022
   const supply = supplyOf(got[place.mint], kind)
@@ -166,7 +167,7 @@ export function whatsInIt(place, got) {
   }
   const elsewhere = supply - inCurve - ours
   if (lamports < 0 || supply <= 0 || elsewhere < 0) throw new Error("the numbers don't add up")
-  return { sol: lamports / 1e9, others: Math.round(elsewhere / supply * 1e9) / 1e9 }
+  return { sol: lamports / 1e9, others: Math.round(elsewhere / supply * 1e9) / 1e9, coins: inCurve }
 }
 
 export const clockIn = got => Number(open(got[CLOCK], 'Sysvar1111111111111111111111111111111111111', 'mint').readBigInt64LE(32))
@@ -200,9 +201,10 @@ export const READERS = [
   { name: 'solana', url: 'https://api.mainnet.solana.com', most: 100, pause: 1100 },
 ]
 
-// Turns one of those into something you can ask. Questions wait their turn. One that fails is asked
-// once more after a rest. After `stop`, a time in milliseconds, nothing more is asked at all.
-export function reader({ name, url, most, pause }, { fetch = globalThis.fetch, stop = Infinity, rest = 1500 } = {}) {
+// Turns one of those into something you can ask. Questions wait their turn. One that gets a bad answer is
+// asked once more after a rest. One that gets no answer at all isn't, because then it's time to ask
+// somebody else. After `stop`, a time in milliseconds, nothing more is asked.
+export function reader({ name, url, most, pause }, { fetch = globalThis.fetch, stop = Infinity, rest = 1500, patience = 6000 } = {}) {
   const next = {}
   let asked = 0
   async function once(method, params) {
@@ -212,7 +214,7 @@ export function reader({ name, url, most, pause }, { fetch = globalThis.fetch, s
     if (start > Date.now()) await nap(start - Date.now())
     asked++
     const answer = await fetch(url, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(12000),
+      method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(patience),
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
     })
     if (!answer.ok) {
@@ -227,7 +229,7 @@ export function reader({ name, url, most, pause }, { fetch = globalThis.fetch, s
   }
   async function ask(method, params) {
     try { return await once(method, params) } catch (e) {
-      if (e.final) throw e
+      if (e.final || e.name === 'TimeoutError') throw e
       await nap(rest)
       return once(method, params)
     }

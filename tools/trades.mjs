@@ -88,10 +88,9 @@ async function nextChange(list, from, end, look) {
 //   dayAgo  the time a day ago, in seconds
 export async function lastTrades(list, look, dayAgo) {
   const today = list.filter(t => t.blockTime >= dayAgo).length
-  let last = null, lastOther = null, changes = 0
+  let last = null, lastOther = null
   for (let i = 0, end = list.length; i < end;) {
-    const { trade, before, after } = await look(list[i])
-    if (before && !same(before, after)) changes++
+    const { trade } = await look(list[i])
     if (trade) {
       last ??= trade.at
       if (!trade.ours) { if (trade.at >= dayAgo) lastOther = trade.at; break }
@@ -100,5 +99,5 @@ export async function lastTrades(list, look, dayAgo) {
     }
     i = await nextChange(list, i, end, look)
   }
-  return { last, lastOther, changes }
+  return { last, lastOther }
 }

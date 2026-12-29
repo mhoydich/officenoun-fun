@@ -31,7 +31,10 @@ for (const c of staff.staff) {
     } else assert.equal(at(got[place.vault], 32), place.curve)
   })
 
-  test(`${c.id} has in it what it should`, () => assert.deepEqual(whatsInIt(place, accounts()), saved.coins[c.id].says))
+  test(`${c.id} has in it what it should`, () => {
+    const { sol, others } = whatsInIt(place, accounts())
+    assert.deepEqual({ sol, others }, saved.coins[c.id].says)
+  })
 
   test(`${c.id} is left alone when something's off`, () => {
     for (const part of ['mint', 'curve', 'vault', 'solVault']) if (place[part]) {
