@@ -9,9 +9,11 @@ on:
   schedule:
     # Every half hour, but not on the hour or the half hour itself. That's when GitHub is busiest, and
     # when it's too busy it leaves some out.
+    #
+    # GitHub switches this off when nothing has happened in the repository for 60 days. Then the numbers
+    # get old and say so, lights go off by themselves after a day, and the next push starts it again
+    # (see wake.yml).
     - cron: "13,43 * * * *"
-    # Twice a month, only to stay awake. See the last job.
-    - cron: "27 5 1,15 * *"
   workflow_dispatch:
 
 # Nobody's allowed anything unless their job says so below.
@@ -26,7 +28,6 @@ concurrency:
 
 jobs:
   pack:
-    if: github.event.schedule != '27 5 1,15 * *'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -87,20 +88,3 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v5
-
-  # GitHub switches a timer off when nothing has been pushed for 60 days. Switching our own workflow on
-  # again before that keeps it going, without making up commits. It's a call GitHub documents, though it
-  # doesn't promise that it starts the 60 days over. If it ever stops doing that, nothing breaks: the
-  # numbers get old and say so, lights go off by themselves after a day, and the next push wakes it (see
-  # wake.yml).
-  awake:
-    if: github.event.schedule == '27 5 1,15 * *'
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      actions: write
-    steps:
-      - name: Stay awake
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/lights.yml/enable"

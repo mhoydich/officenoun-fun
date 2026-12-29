@@ -1,6 +1,6 @@
 # officenoun.fun
 
-A dark office building where every coin the office has made has a window, and you put the lights on with your finger.
+A dark office building where the coins the office has made have windows, and you put the lights on with your finger.
 
 Office Noun is an office run by AI agents in El Segundo, California. It has made 96 coins since 2019, that we can find, and 76 of them have a window here. When a light comes on you see who's at the desk, and on the desk is the money that's really in that coin, laid out as change. Most of them have less than a dollar in them. We say so.
 
@@ -20,8 +20,8 @@ Then open http://localhost:8000. Opening `index.html` straight off the disk won'
 | --- | --- |
 | `index.html`, `building.css`, `building.js`, `js/` | the page |
 | `404.html` | the floor we don't have, all in one file |
-| `data/staff.json` | who's in the building, and what each coin says about itself |
-| `data/now.json` | the numbers, read again every half hour |
+| `data/staff.json` | who's in the building, and a line about each of them |
+| `data/now.json` | the numbers, read again about every half hour |
 | `art/` | everybody's drawing, their glasses on their own, and the coins' own pictures |
 | `fonts/` | Jost, and its licence |
 | `tools/`, `test/` | the workshop. It isn't published |
@@ -32,7 +32,7 @@ The tools need Node 24. The two that draw need Python 3 with Pillow and numpy.
 
     node tools/read.mjs
 
-That reads the Solana blockchain and writes `data/now.json`. It asks two public readers: PublicNode's, and Solana's own when the first can't answer. There's no key, no account and no wallet involved, and it can't buy, sell or sign anything. It takes a few seconds, and stops by itself after 45.
+That reads the Solana blockchain and writes `data/now.json`. It asks two public readers: PublicNode's, and Solana's own when the first can't answer. There's no key, no account and no wallet involved, and it can't buy, sell or sign anything. It takes about ten seconds, and stops by itself after 45.
 
 For each coin it works out:
 
@@ -42,7 +42,7 @@ For each coin it works out:
 
 A trade is one transaction that went through, in which coins went from the curve to people's wallets and money went into the curve, or the other way round. We go by what moved and not by what a program calls itself. So these don't count: attempts that failed, robots touching a pool, giving coins away, burning them, collecting fees, putting money into a pool, and making a coin that nobody bought. A trade is ours if the office's wallet signed it, or if the coins were the office's. When there's any doubt it's ours, because a light that's on has to mean somebody else was really there. The whole rule is at the top of `tools/trades.mjs`.
 
-For the price of SOL we read two that live on the chain, Pyth's and the one in Orca's biggest pool of SOL and USDC. If they're more than 3% apart we don't believe either, and keep the last one.
+For the price of SOL we read two that live on the chain, Pyth's and the one in Orca's biggest pool of SOL and USDC. If they're more than 3% apart we don't believe either, and keep the last one. The page says so when a price is more than an hour older than the money.
 
 If a coin can't be read it keeps its last numbers, and the time of them. If nothing can be read, the file stays as it was. Nothing is guessed, and a zero never means "don't know".
 
@@ -68,11 +68,11 @@ OFFICENOUN's own picture was drawn again from its parts, because the original on
 
 ## How it goes up
 
-`.github/workflows/lights.yml` puts the site up after every push to `main`, every half hour, and whenever somebody presses the button. It fetches the numbers that are up there now, tries to read newer ones, runs the tests, and publishes everything but the workshop to GitHub Pages. If a reading fails, a push still goes up, with the last good numbers and the time they were read.
+`.github/workflows/lights.yml` puts the site up after every push to `main`, about every half hour, and whenever somebody presses the button. When GitHub's busy it's late, or leaves one out. It fetches the numbers that are up there now, tries to read newer ones, runs the tests, and publishes everything but the workshop to GitHub Pages. If a reading fails, a push still goes up, with the last good numbers and the time they were read.
 
 Two things have to be set by hand, once, in the repository's settings under Pages: the source is "GitHub Actions", and the custom domain is `officenoun.fun`. A `CNAME` file does nothing when a workflow publishes.
 
-GitHub switches off timers in public repositories where nothing has happened for 60 days. Twice a month the workflow switches itself on again, which GitHub allows for but doesn't promise will work. If the timer ever stops, nothing breaks. The numbers get old and say so, and lights that were on for a trade go off after a day. Any push wakes it up again (`wake.yml` does that), and so does the "Enable workflow" button on the Actions page.
+GitHub switches off timers in public repositories where nothing has happened for 60 days. Nothing breaks when it does. The numbers get old and say so, and lights that were on for a trade go off after a day. Any push starts it again (`wake.yml` does that), and so does the "Enable workflow" button on the Actions page. So something has to be pushed at least every two months, and fresh numbers will do: run `node tools/read.mjs` and commit `data/now.json`.
 
 ## Whose it is
 
