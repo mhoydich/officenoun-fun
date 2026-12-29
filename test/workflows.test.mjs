@@ -16,6 +16,10 @@ test('the timer does not keep itself going', () => {
   assert.match(wake, /disabled_inactivity/)
 })
 
+test('the site is packed for wherever it is really going up', () => {
+  assert.match(lights, /SITE: \$\{\{ steps\.pages\.outputs\.base_url \}\}\n\s+run: node tools\/pack\.mjs "\$RUNNER_TEMP\/site" "\$SITE"\n/)
+})
+
 test('nobody is allowed more than their job needs', () => {
   const allowed = text => [...text.matchAll(/^ {6}([\w-]+): (read|write)$/gm)].map(m => `${m[1]} ${m[2]}`)
   assert.deepEqual(allowed(lights), ['contents read', 'pages read', 'pages write', 'id-token write'])

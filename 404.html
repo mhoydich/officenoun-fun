@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Everything this page needs is in it. If you change the style or the script, their fingerprints below have to change too. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-1yGMBMzJVClpil4lO2mQ/zAIJOy7HlhS3Ap3qSWW0dc='; script-src 'sha256-4Znb/kAnJR9gGKBTVX7C+KKbstSlfSK0m8pE+w+ed0s='; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-1yGMBMzJVClpil4lO2mQ/zAIJOy7HlhS3Ap3qSWW0dc='; script-src 'sha256-9N6AALItWrTCE8F6W++97HPjsNiWcHvoozNR7XNbiJY='; img-src data:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>there's no floor 404. office noun after hours.</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#070916">
@@ -47,9 +47,16 @@ a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px
   <p><a href="/">the floors we do have</a></p>
 </main>
 <script>
-// This page turns up at whatever address went wrong, so it has to work out where the front door is.
-const home = location.pathname.match(/^\/officenoun-fun\//)
-if (home) document.querySelector('a').href = home[0]
+// This page turns up at whatever address went wrong, so it has to find the front door. It asks every folder on the
+// way here, from the top, for a file that only the building has.
+async function look() {
+  let folder = '/'
+  for (const next of location.pathname.split('/').filter(Boolean).slice(0, 5)) {
+    if (await fetch(folder + 'building.js', { method: 'HEAD' }).then(r => r.ok, () => false)) { document.querySelector('a').href = folder; return }
+    folder += next + '/'
+  }
+}
+look()
 </script>
 </body>
 </html>

@@ -67,8 +67,12 @@ jobs:
       - name: Run the tests
         run: node --test "test/*.test.mjs"
 
+      # The cards people get when somebody shares a page have to know where the page is. If we couldn't find
+      # out, they say officenoun.fun.
       - name: Pack everything but the workshop
-        run: node tools/pack.mjs "$RUNNER_TEMP/site"
+        env:
+          SITE: ${{ steps.pages.outputs.base_url }}
+        run: node tools/pack.mjs "$RUNNER_TEMP/site" "$SITE"
 
       - uses: actions/upload-pages-artifact@v5
         with:

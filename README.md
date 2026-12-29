@@ -77,7 +77,9 @@ OFFICENOUN's own picture was drawn again from its parts, because the original on
 
 `.github/workflows/lights.yml` puts the site up after every push to `main`, about every half hour, and whenever somebody presses the button. When GitHub's busy it's late, or leaves one out. It fetches the numbers that are up there now, tries to read newer ones, runs the tests, and publishes everything but the workshop to GitHub Pages. If a reading fails, a push still goes up, with the last good numbers and the time they were read.
 
-Two things have to be set by hand, once, in the repository's settings under Pages: the source is "GitHub Actions", and the custom domain is `officenoun.fun`. A `CNAME` file does nothing when a workflow publishes.
+For now it goes up at the address GitHub gives it, from a repository called `officenoun-lights`, and officenoun.fun still shows the page that's in `links/`. Later it moves to officenoun.fun. Nothing in here minds which of the two it's at, or any other. Every link is relative, and `404.html` looks for the front door by itself. The card that people get when somebody shares a page has to say a whole address, so `tools/pack.mjs` writes in the one it's really going up at. The canonical address is https://officenoun.fun/ all along.
+
+One thing has to be set by hand, once, in the repository's settings under Pages: the source is "GitHub Actions". When it moves, `officenoun.fun` goes in the same place as the custom domain, after the repository that has it now has let go of it. A `CNAME` file does nothing when a workflow publishes.
 
 GitHub switches off timers in public repositories where nothing has happened for 60 days. Nothing breaks when it does. The numbers get old and say so, and lights that were on for a trade go off after a day. Any push starts it again (`wake.yml` does that), and so does the "Enable workflow" button on the Actions page. So something has to be pushed at least every two months, and fresh numbers will do: run `node tools/read.mjs` and commit `data/now.json`.
 

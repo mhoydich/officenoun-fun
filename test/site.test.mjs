@@ -204,6 +204,49 @@ test('no pictures talk about places other than ours when the page is shared', ()
   }
 })
 
+// ---------------------------------------------------------------- wherever it's put
+
+test('a wrong address finds its way home, whatever folder the site is in', async () => {
+  const [script] = pages['404.html'].scripts, look = new Function('document', 'location', 'fetch', script.replace(/\nlook\(\)\s*$/, '\nreturn look()'))
+  const door = async (home, pathname) => {
+    const a = { href: '/' }
+    await look({ querySelector: () => a }, { pathname }, async (path, { method }) => {
+      assert.match(path, /^\/(?!\/)/); assert.equal(method, 'HEAD')      // only ever asks this server, and only whether it's there
+      if (!home) throw new TypeError('nobody answers')
+      return { ok: path === home + 'building.js' }
+    })
+    return a.href
+  }
+  assert.ok(files.includes('building.js'))
+  assert.equal(await door('/', '/nope'), '/')
+  assert.equal(await door('/', '/a/b/c'), '/')
+  assert.equal(await door('/officenoun-lights/', '/officenoun-lights/nope'), '/officenoun-lights/')
+  assert.equal(await door('/officenoun-lights/', '/officenoun-lights/a/b/c/'), '/officenoun-lights/')
+  assert.equal(await door('/some/where/', '/some/where/else'), '/some/where/')
+  assert.equal(await door('/', '//somewhere.example/else'), '/')
+  assert.equal(await door(null, '/officenoun-lights/nope'), '/')
+})
+
+test('packed for some other address, it says that one where it has to and nothing else changes', t => {
+  const folder = mkdtempSync(join(tmpdir(), 'pack-'))
+  t.after(() => rmSync(folder, { recursive: true }))
+  const pack = (name, ...address) => { execFileSync(process.execPath, [join(ROOT, 'tools/pack.mjs'), join(folder, name), ...address]); return f => readFileSync(join(folder, name, f)) }
+  const same = [pack('plain'), pack('unknown', ''), pack('home', 'http://officenoun.fun')], away = pack('away', 'https://example.org/some/where')
+  const changed = {}
+  for (const f of files) {
+    for (const look of same) assert.ok(look(f).equals(readFileSync(join(ROOT, f))), f)
+    const [was, is] = [readFileSync(join(ROOT, f), 'latin1').split('\n'), away(f).toString('latin1').split('\n')]
+    assert.equal(is.length, was.length, f)
+    is.forEach((line, i) => { if (line !== was[i]) (changed[f] ||= []).push(line.trim()) })
+  }
+  const there = 'https://example.org/some/where/'
+  assert.deepEqual(changed, {
+    '404.html': ['<p><a href="/some/where/">the floors we do have</a></p>'],
+    'index.html': [`<meta property="og:url" content="${there}">`, `<meta property="og:image" content="${there}share.png">`, `<meta name="twitter:image" content="${there}share.png">`],
+    [ELSEWHERE]: [`<meta property="og:url" content="${there}links/">`, `<meta property="og:image" content="${there}links/officenoun.png">`],
+  })
+})
+
 // ---------------------------------------------------------------- addresses
 
 test('no wallets, no mail and no names with an @ on the site', () => {
