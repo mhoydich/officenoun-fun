@@ -3,20 +3,33 @@ import { clamp, css, dots, mix, rgb, seedOf, sheet } from './paint.js'
 import { SLAB, WIDE } from './plan.js'
 import { furnish, litRoom, screenRoom, spill } from './rooms.js'
 import { layOut, put } from './money.js'
-import { fall, rise, screen, swing, unwell } from './lights.js'
+import { fall, rise, screen, steady, swing, unwell } from './lights.js'
 import { bright } from './dance.js'
 import { SCORE } from './sound.js'
 
 const DIM = [124, 132, 164], INKY = [9, 10, 18]
+const COLD = [54, 62, 92]  // black glasses in the dark, or there'd be nothing to see
 const DROP = 150          // how long a coin takes to come down
 export const landing = k => 170 + k * 46
+// When each coin gets to somebody's desk. On the laptop floor there's no seeing them until the lamp's on.
+export const lands = c => { const late = c.room.kind === 'laptop' ? steady('laptop') : 0; return k => late + landing(k) }
+
+// Everybody's gone home, but one in four has nodded off at the desk: always the same ones, each in their own time. This is how
+// many rows their lids have come down when nobody's been near for this long. Two is half shut, and four is asleep.
+const QUIET = 6000, TURNS = 8000
+export function sunk(c, quiet) {
+  const t = c.nod === null ? -1 : quiet - QUIET - c.nod * TURNS
+  return t < 0 ? 0 : t < 500 ? 1 : t < 3000 ? 2 : t < 3500 ? 3 : 4
+}
 
 // One window and everything it remembers.
 export function cell(spot, row, person, head, eyes) {
   const own = (seedOf(person.id) % 997) / 997, room = furnish(person, row.floor, spot.w, spot.place)
   const plain = person.eyes === undefined ? ['#ffffff', '#000000'] : person.eyes, rims = person.rims || [person.rim, person.rim]
+  const nod = (own * 90 + 0.93) % 1 * 4
   return { id: person.id, person, row, x: spot.x, w: spot.w, place: spot.place, room, own, head, eyes,
-    white: plain && rgb(plain[0]), black: plain && rgb(plain[1]), lids: rims.map(r => css(mix(rgb(r), [18, 14, 26], r === '#000000' ? 0.02 : 0.28).map((v, i) => r === '#000000' ? [52, 48, 62][i] : v))),
+    white: plain && rgb(plain[0]), black: plain && rgb(plain[1]), lids: rims.map(r => r === '#000000' ? [52, 48, 62] : mix(rgb(r), [18, 14, 26], 0.28)),
+    nod: plain && nod < 1 ? nod : null, near: 0, caught: -1e9, up: 0, wide: false,
     on: false, real: false, since: -1e9, off: -1e9, ping: -1e9, blink: 0, gx: 1, gy: 0, lid: 0, coins: null, seen: new Map() }
 }
 
@@ -44,7 +57,8 @@ function glow(c, now) {
 }
 
 const picture = (c, key, make) => { if (!c.seen.has(key)) c.seen.set(key, make()); return c.seen.get(key) }
-export function lit(c, sway = 0) { return picture(c, sway, () => litRoom(c.room, c.head, sway)) }
+// up is one dot, for somebody who's jumped.
+export function lit(c, sway = 0, up = 0) { return picture(c, up ? 'up' + sway : sway, () => litRoom({ ...c.room, ny: c.room.ny - up }, c.head, sway)) }
 
 export function change(c, cents) {
   const suite = c.w > 100, room = suite ? c.w - c.room.nx - 42 : c.w - (c.w < 40 ? 10 : 16)
@@ -68,7 +82,7 @@ export function makeScene(canvas, rows, bx, shell) {
   shell(b)
   // In the dark there's nothing to see of anybody but their glasses.
   for (const row of rows) for (const c of row.list) {
-    b.globalAlpha = 0.5; b.drawImage(c.eyes, bx + c.x + c.room.nx, row.y + c.room.ny); b.globalAlpha = 1
+    b.drawImage(unlit(c), bx + c.x + c.room.nx, row.y + c.room.ny)
     if (c.room.special?.dark) { b.save(); b.translate(bx + c.x, row.y); c.room.special.dark(b); b.restore() }
   }
   g.drawImage(base, 0, 0)
@@ -77,12 +91,16 @@ export function makeScene(canvas, rows, bx, shell) {
   function eyes(c, x, y, b) {
     if (!c.white) return
     const k = clamp(b), white = mix(mix(DIM, c.white, 0.18), c.white, k), black = mix(mix(INKY, c.black, 0.35), c.black, k)
-    for (const [side, dx] of [[0, 11], [1, 18]]) {
-      const ex = x + c.room.nx + dx, ey = y + c.room.ny + 12
-      if (c.lid === 2) { g.fillStyle = c.lids[side]; g.globalAlpha = 0.45 + 0.55 * k; g.fillRect(ex, ey, 4, 4); g.globalAlpha = 1; continue }
-      g.fillStyle = css(white); g.fillRect(ex, ey, 4, 4)
-      g.fillStyle = css(black); g.fillRect(ex + c.gx, ey + (c.gy > 0 ? 1 : 0), 2, c.gy ? 3 : 4)
-      if (c.lid === 1) { g.fillStyle = c.lids[side]; g.globalAlpha = 0.45 + 0.55 * k; g.fillRect(ex, ey, 4, 2); g.globalAlpha = 1 }
+    for (const [side, dx] of LENS) {
+      const ex = x + c.room.nx + dx, ey = y + c.room.ny + 12 - c.up
+      if (c.lid < 4) {
+        g.fillStyle = css(white); g.fillRect(ex, ey, 4, 4)
+        g.fillStyle = css(black)
+        // Wide open, there's white all the way round.
+        if (c.wide) g.fillRect(ex + c.gx, ey + 1 + c.gy, 2, 2); else g.fillRect(ex + c.gx, ey + (c.gy > 0 ? 1 : 0), 2, c.gy ? 3 : 4)
+      }
+      if (c.lid) { g.fillStyle = css(mix(INKY, c.lids[side], 0.45 + 0.55 * k)); g.fillRect(ex, ey, 4, c.lid) }
+      if (c.lid > 3) { g.fillStyle = css(mix(INKY, c.lids[side], 0.12 + 0.2 * k)); g.fillRect(ex, ey + 3, 4, 1) }
     }
   }
 
@@ -90,16 +108,21 @@ export function makeScene(canvas, rows, bx, shell) {
     const x = bx + c.x, bright = level(c, now), ms = now - c.since
     if (c.on && c.room.kind === 'laptop' && ms < 700) { g.globalAlpha = screen(ms); g.drawImage(picture(c, 'screen', () => screenRoom(c.room, c.head)), x, y); g.globalAlpha = 1 }
     if (bright > 0) {
-      const pic = lit(c, c.room.kind === 'bulb' && c.on ? swing(ms) : 0)
+      const pic = lit(c, c.room.kind === 'bulb' && c.on ? swing(ms) : 0, c.up)
       g.globalAlpha = Math.min(1, bright); g.drawImage(pic, x, y)
       if (c.coins) {
-        if (!c.on || ms > landing(c.coins.pieces.length) + DROP) g.drawImage(settled(c), x, y)
+        const at = lands(c)
+        if (!c.on || ms > at(c.coins.pieces.length) + DROP) g.drawImage(settled(c), x, y)
         else {
           const [px, py] = pocket(c)
-          c.coins.pieces.forEach((p, k) => { const t = (ms - landing(k)) / DROP + 1; if (t > 0) { const up = t < 1 ? Math.round(15 * (1 - t * t)) : t < 1.35 ? 1 : 0; put(g, p, x + px, y + py - up) } })
+          c.coins.pieces.forEach((p, k) => { const t = (ms - at(k)) / DROP + 1; if (t > 0) { const up = t < 1 ? Math.round(15 * (1 - t * t)) : t < 1.35 ? 1 : 0; put(g, p, x + px, y + py - up) } })
         }
       }
       if (bright > 1.01) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(0.4, bright - 1); g.drawImage(pic, x, y); g.globalCompositeOperation = 'source-over' }
+      // A wire goes orange and then red as it cools.
+      if (!c.on && c.room.kind !== 'tubes') { g.globalCompositeOperation = 'multiply'; g.globalAlpha = clamp(3.2 * bright * (1 - bright)); g.fillStyle = '#ff6a30'; g.fillRect(x, y, c.w, c.room.tall); g.globalCompositeOperation = 'source-over' }
+      // The wall's thick enough to leave a shadow along the top and down the side.
+      g.globalAlpha = Math.min(1, bright); g.fillStyle = 'rgba(22,14,20,.42)'; g.fillRect(x, y, c.w, 1); g.fillRect(x, y + 1, 1, c.room.tall - 1)
       g.globalAlpha = 1
     }
     eyes(c, x, y, Math.max(bright, c.on && c.room.kind === 'laptop' && ms < 700 ? 0.6 : 0))
@@ -142,6 +165,19 @@ export function makeScene(canvas, rows, bx, shell) {
       g.restore()
     },
   }
+}
+
+// Where everybody's two lenses are, and what a pair of glasses looks like with the light off.
+const LENS = [[0, 11], [1, 18]]
+function unlit({ eyes, person }) {
+  const [c, g] = sheet(32, 32), black = person.rim === '#000000'
+  g.globalAlpha = black ? 1 : 0.5; g.drawImage(eyes, 0, 0)
+  if (black) {
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = css(COLD, 0.78); g.fillRect(0, 0, 32, 32)
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.5
+    for (const [, x] of LENS) { g.clearRect(x, 12, 4, 4); g.drawImage(eyes, x, 12, 4, 4, x, 12, 4, 4) }
+  }
+  return c
 }
 
 // The cone of a torch: strong near the hand, gone by the next desk.
