@@ -55,3 +55,5 @@ export const wellFormed = {
     return b.length === 27 && b.subarray(0, 3).equals(Buffer.from([2, 90, 121])) && sha(sha(b.subarray(0, 23))).subarray(0, 4).equals(b.subarray(23))
   },
 }
+// These do it the way Ethereum does.
+for (const chain of ['Robinhood Chain', 'Base', 'BNB Chain']) wellFormed[chain] = wellFormed.Ethereum

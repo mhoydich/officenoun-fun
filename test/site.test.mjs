@@ -85,9 +85,11 @@ test('the ones in storage are not named in any file here, or in the name of one'
 
 test('the page counts what the list counts', () => {
   const text = pages['index.html'].words.join('\n')
-  for (const said of [`${list.made} coins since 2019, that we can find`, `${list.storage} more are in storage.`]) assert.ok(text.includes(said), said)
+  for (const said of ["we've made a hundred coins since 2019, that we can find", `${list.shown} of them have a window here`, `${list.storage} more are in storage.`]) assert.ok(text.includes(said), said)
+  assert.equal(list.made, 100)
   for (const [, n] of text.matchAll(/(\d+) more (are|in)/g)) assert.equal(+n, list.storage)
-  for (const [, n] of text.matchAll(/made (\d+) coins/g)) assert.equal(+n, list.made)
+  for (const [, n] of text.matchAll(/(\d+) of them have a window/g)) assert.equal(+n, list.shown)
+  for (const [, n] of text.matchAll(/made ([\w ]+) coins/g)) assert.equal(n, 'a hundred')
 })
 
 test('what has to be said is said, in ordinary words on the page itself', () => {
@@ -99,8 +101,16 @@ test('what has to be said is said, in ordinary words on the page itself', () => 
   assert.match(text, /this is a picture from \w+ \d+, 20\d\d. we've put every light on for you, and they're all just lights/)
   assert.match(text, /all the times are el segundo time/)
   assert.doesNotMatch(text, /nobody's counting/) // whoever puts the page up keeps a note of who asked for it
-  assert.ok(Object.values(scripts).some(s => s.includes('ours is the one at this address, all of it.')))
   for (const c of staff.filter(c => c.note)) assert.ok(text.includes(`${c.line} ${c.note}`), c.id)
+})
+
+test('nobody can take one coin for another with the same name', () => {
+  const said = inScript(scripts['js/file.js']), has = (...parts) => said.some(w => parts.every(part => w.includes(part)))
+  const floors = list.floors.filter(f => f.who.some(id => staff.find(c => c.id === id).kind === 'desk')).map(f => f.floor), where = `on floors ${floors.slice(0, -1).join(', ')} and ${floors.at(-1)}`
+  assert.equal(floors.length, 4)
+  assert.ok(has('other coins use the same name.', `four of them are ours too, ${where}.`, 'this one is the one at this address, all of it.'))
+  assert.ok(has(`four of our coins have this name, ${where}`, 'nothing joins them up', "can't move to another chain", 'none of them is OFFICENOUN.'))
+  assert.ok(has('every trade pays a 1% tax for its first year, and the office gets it.'))
 })
 
 test('the directory board says what the staff list says', t => {

@@ -56,9 +56,30 @@ const loaves = room => g => shelves(g, 1, 23, (x, y, r) => { for (let i = 0; i <
 const crates = room => g => shelves(g, room.w - 24, 23, (x, y, r) => { for (let i = 0; i < 2; i++) { const c = ['rogyrpg', 'ggogrgy', 'oyoyroo'][r], a = x + i * 11; for (let k = 0; k < 8; k++) box(g, PICK[c[(k + i * 3) % 7]], a + 1 + k, y - 5 - (k % 3 === 1), 1, 2 + (k % 3 === 1)); box(g, '#b98a50', a, y - 4, 10, 4); box(g, '#7d5a30', a, y - 2, 10, 1); box(g, '#d8ab6c', a, y - 4, 10, 1) } })
 const bottles = room => g => shelves(g, 1, 23, (x, y, r) => { for (let i = 0; i < 7; i++) { const c = (i * 5 + r * 3) % 4 ? '#2c5a3a' : '#7a2238', a = x + i * 3; if ((i + r * 2) % 6 === 5) continue; box(g, c, a, y - 5, 2, 5); box(g, c, a, y - 7, 1, 2); box(g, '#efe0b8', a, y - 3, 2, 1) } })
 
-// seat: where they sit. light: how it falls. things: what's in the room. dark: what you can see with the light off.
+// ---- the four who have only just moved in ----
+const CARD = { a: '#f0d09a', b: '#cf9f62', c: '#a97b43', d: '#6b4825', t: '#f6e7c4' }
+// Floor 10 is using the box for a desk.
+const CHAIRS = ['###.#.#.###.#.##..###', '#...#.#.#.#.#.#.#.#..', '#...###.###.#.##..###', '#...#.#.#.#.#.#.#...#', '###.#.#.#.#.#.#.#.###']
+function packed(g) {
+  box(g, '#3a2416', 0, 33, 34, 7); box(g, CARD.b, 1, 33, 32, 7); box(g, CARD.a, 0, 32, 34, 1); box(g, CARD.c, 1, 39, 32, 1); box(g, CARD.t, 15, 32, 4, 2)
+  stamp(g, 6, 34, CHAIRS, { '#': CARD.d })
+}
+// Floor 9 has put a note on the glass for whoever's come to the wrong door.
+const NOTE = ['yyyyyyyyy', 'yy#yy###y', 'y##yy#yyy', 'yy#yy###y', 'yy#yyyy#y', 'y###y###y', 'yyyyyyyyy', 'yyyy#yyyy', 'yyy###yyy', 'yy#y#y#yy', 'yyyy#yyyy', 'yyyyyyyyy', '.vvvvvvvv']
+const sticky = ink => g => stamp(g, 1, 2, NOTE, ink)
+// Floor 6 hasn't taken the bag off its lamp.
+const BAG = ['...w.w......', '....w.......', '...www......', '..wo.oww....', '.woo..oow...', 'woo.....ow..', 'wo.......ow.', 'wow......ow.', 'wow.......w.', 'wow......ow.', 'wo.......ow.', 'wo......w.w.', 'w......w..w.', 'w.....w..ow.', 'wo.......ow.', '.wwwwwwwww..']
+const bagged = g => { box(g, 'rgba(255,255,255,.24)', 1, 20, 10, 11); stamp(g, 0, 16, BAG, { w: 'rgba(255,255,255,.88)', o: 'rgba(255,255,255,.42)' }) }
+// Floor 3 has brought a plant, and it's still in the box.
+const MOVED = ['....l...ll.', '.ll.Gl.lGg.', 'lGgl.G.Gg..', 'gGgG.GgGl.l', '.g.gGgGg.lG', '....gGgGlGg', '.lGg.gGgGg.', '.gG.GgGg...', 'aa..gGgG.aa', '.aaaaaaaaa.', '.bbbbtbbbb.', '.bbbbtbbbb.', '.bbbbbbbbb.', '.bddddbbbb.', '.bbbbbbbbb.', '.bbbbbbbbb.', '.ccccccccc.']
+
+// seat: where they sit. light: how it falls. things: what's in the room. front: what's on the desk, or on the glass. dark: what you can see with the light off.
 export const SPECIAL = {
   OFFICENOUN: { seat: 40, lamp: false, light: () => { const a = spot(80, 11, 26), b = spot(52, 14, 30), c = spot(20, 18, 22); return (x, y) => clamp(1.12 - (1 - a(x, y) * 0.95) * (1 - b(x, y) * 0.5) * (1 - c(x, y) * 0.42) * 0.86 - Math.max(0, x - 120) / 260) }, things: () => g => corner(g) },
   FLOOR13: { light: w => (x, y) => clamp(1 - y / 60 - Math.max(0, Math.abs(x - w / 2) - 14) / 78), things: () => g => thirteen(g, false), dark: g => thirteen(g, true) },
+  'OFFICEDESK-ROBINHOOD': { front: () => packed },
+  'OFFICEDESK-BASE': { front: () => sticky({ y: '#fff27a', v: '#d9b63a', '#': '#4a3a2a' }), dark: sticky({ y: 'rgba(255,240,130,.26)', '#': 'rgba(16,14,20,.6)' }) },
+  'OFFICEDESK-BNB': { front: () => bagged },
+  'OFFICEDESK-ETHEREUM': { seat: 3, front: () => g => stamp(g, 0, 15, MOVED, { ...INK, ...CARD }) },
   CALI: { things: loaves }, ELSEG: { things: crates }, ACIDWINE: { things: bottles },
 }

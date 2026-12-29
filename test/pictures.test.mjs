@@ -52,7 +52,8 @@ test('nothing in the pictures but the picture', () => {
 // ---------------------------------------------------------------- the coins' own pictures
 
 test('every coin with a picture has it, whole and square, and nothing is left over', () => {
-  const wanted = list.staff.map(c => c.picture).filter(Boolean)
+  // The four new desks have the same picture as OFFICENOUN, on the coins themselves as well as here.
+  const wanted = list.staff.filter(c => c.kind !== 'desk').map(c => c.picture).filter(Boolean)
   assert.equal(wanted.length, 62)
   assert.deepEqual([...wanted].sort(), files.filter(f => f.startsWith('art/files/')))
   for (const c of list.staff) {

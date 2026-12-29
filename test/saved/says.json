@@ -64,6 +64,12 @@
     "COFFEE": "Coffee Pot",
     "FIVEPM": "Five O'Clock"
   },
+  "desks": {
+    "OFFICEDESK-ROBINHOOD": {"name": "Office Noun", "ticker": "OFFICEDESK", "made": 1000000000},
+    "OFFICEDESK-BASE": {"name": "Office Noun", "ticker": "OFFICEDESK", "made": 1000000000},
+    "OFFICEDESK-BNB": {"name": "Office Noun", "ticker": "OFFICEDESK", "made": 1000000000},
+    "OFFICEDESK-ETHEREUM": {"name": "Office Noun", "ticker": "OFFICEDESK", "made": 1000000000}
+  },
   "old": {
     "CALI": {"made": 10000, "out": 10000},
     "ELSEG": {"made": 16000000, "out": 0},

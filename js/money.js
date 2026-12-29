@@ -9,9 +9,16 @@ export function change(cents) {
   let left = Math.round(cents)
   return PIECES.map(v => { const n = Math.floor(left / v); left -= n * v; return { v, n } }).filter(p => p.n)
 }
-export const centsOf = (sol, usd) => Math.round(sol * usd * 100)
+export const centsOf = (much, usd) => Math.round(much * usd * 100)
+// What's in somebody's coin: how much, of what, and what that comes to. Most of them have sol in them, and the four on
+// other chains have eth or bnb. It's nothing at all if it wasn't read, or if we don't know what one of whatever it is costs.
+const KINDS = ['sol', 'eth', 'bnb']
+export function inside(now, id) {
+  const v = now?.coins?.[id], kind = v && KINDS.find(k => k in v), usd = now?.[`${kind}Usd`]
+  return kind && usd > 0 ? { much: v[kind], kind, cents: centsOf(v[kind], usd), read: Date.parse(v.read || now.read), priced: Date.parse(now[`${kind}UsdRead`]) } : null
+}
 // What's on several desks, put together. Every desk's is already a whole number of cents, so the tin has exactly what they add up to.
-export const together = (sols, usd) => sols.reduce((sum, sol) => sum + centsOf(sol, usd), 0)
+export const together = desks => desks.reduce((sum, held) => sum + held.cents, 0)
 export function say(cents) {
   if (cents < 100) return cents === 1 ? '1 cent' : `${cents} cents`
   return '$' + Math.floor(cents / 100).toLocaleString('en-US') + '.' + String(cents % 100).padStart(2, '0')

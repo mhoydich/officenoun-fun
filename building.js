@@ -10,7 +10,7 @@ import { makeAcross } from './js/across.js'
 import { makeCaption } from './js/caption.js'
 import { between, windowAt } from './js/finger.js'
 import { makeGuard } from './js/guard.js'
-import { centsOf, together } from './js/money.js'
+import { inside, together } from './js/money.js'
 import { keepStill, swing } from './js/lights.js'
 import { SCORE, ready } from './js/sound.js'
 import { makeEars } from './js/ears.js'
@@ -135,7 +135,7 @@ let lately = 0, chasing = false      // the last floor you were on, and whether 
 const sill = () => $('foot').getBoundingClientRect().bottom - 102
 const base = row => row.wing.top + (row.y + row.tall) * p - scrollY
 
-const about = c => ({ text: subtitle(c.person), get till() { return onDesk(c.person, money?.coins?.[c.id], money?.solUsd) }, who: c })
+const about = c => ({ text: subtitle(c.person), get till() { return onDesk(c.person, inside(money, c.id)) }, who: c })
 
 function put(c, on, now = performance.now(), wait = 0) {
   if (c.on === on) return false
@@ -355,7 +355,8 @@ function open(c, by) {
   if (hashed() !== c || history.state?.sent) history.pushState({ file: true }, '', '#' + encodeURIComponent(c.id))
   route()
 }
-function hashed() { try { const id = decodeURIComponent(location.hash.slice(1)); return byId.get(id) || byId.get(id.toUpperCase()) || null } catch { return null } }
+// Four of them have the same ticker, so that finds the first of those.
+function hashed() { try { const id = decodeURIComponent(location.hash.slice(1)), big = id.toUpperCase(); return byId.get(id) || byId.get(big) || cells.find(c => c.person.ticker === big) || null } catch { return null } }
 // Whoever's in the address, their file's out. Unless it's the address you came with, which is only their window.
 function route() {
   const c = hashed()
@@ -529,22 +530,22 @@ async function count() {
   for (const c of cells) {
     const v = money.coins?.[c.id]
     if (!v) continue
-    change(c, centsOf(v.sol, money.solUsd)); c.row.key = null
+    change(c, inside(money, c.id)?.cents || 0); c.row.key = null
     c.real = !!v.lastOther && Date.now() - Date.parse(v.lastOther) < DAY
     if (c.real && !c.on) { const now = performance.now(); put(c, true, now - 5000); c.blink = now + 900 + c.own * 3000 }
   }
   layTin(); file.again(); caption.again(); wake()
 }
-// Every curve put together, in cash. The one with a pool isn't in here. It has a line of its own.
+// Everything that has any money in it, put together, in cash. OFFICENOUN isn't in here. It has a line of its own.
 function layTin() {
-  const curves = staff.staff.filter(s => s.kind === 'curve'), got = curves.map(s => money?.coins?.[s.id]).filter(Boolean), priced = got.length && money.solUsd > 0
-  const cents = priced ? together(got.map(v => v.sol), money.solUsd) : 0, lines = []
+  const held = who => who.map(s => inside(money, s.id)).filter(Boolean), sorts = (...kinds) => staff.staff.filter(s => kinds.includes(s.kind))
+  const desks = sorts('curve', 'desk'), got = held(desks), whole = got.length === desks.length, cents = together(got), lines = []
   tin.lay(cents, wings[0].canvas.width); size($('tin'))
-  if (priced) {
-    const all = make('span', { className: 'whole', textContent: got.length === curves.length ? `all ${inWords(got.length)}` : `the ${inWords(got.length)}` })
-    lines.push([`${cash(cents)}. that's everything in `, all, got.length === curves.length ? ', put together.' : ' we could read, put together.'])
-    for (const s of staff.staff) if (s.kind === 'pool' && money.coins[s.id]) lines.push(`${s.name}'s pool has ${cash(centsOf(money.coins[s.id].sol, money.solUsd))} in it. that isn't in the tin. it's on the desk in the corner office.`)
-    lines.push(counted(Object.values(money.coins).map(v => Date.parse(v.read)), Date.parse(money.solUsdRead)))
+  if (got.length) {
+    const all = make('span', { className: 'whole', textContent: `${whole ? 'all' : 'the'} ${inWords(got.length)}` })
+    lines.push([`${cash(cents)}. that's everything in `, all, whole ? ', put together.' : ' we could read, put together.'])
+    for (const s of sorts('pool')) for (const { cents } of held([s])) lines.push(`${s.name}'s pool has ${cash(cents)} in it. that isn't in the tin. it's on the desk in the corner office.`)
+    lines.push(counted(held(staff.staff)))
     // It takes a finger, so there's no use saying it to anybody who's having this read to them.
     lines.push([make('span', { textContent: 'you can push it about.' }, { 'aria-hidden': true })])
   } else lines.push("we couldn't count it just now. we'll look again in a bit.")

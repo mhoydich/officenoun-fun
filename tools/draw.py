@@ -98,7 +98,8 @@ def owl_step(side):
 
 
 def sheets():
-    people = [None] * (len(STAFF["staff"]) + len(STAFF["owl"]))
+    # A few people share a drawing, so there are fewer places than people.
+    people = [None] * (max(STAFF["owl"]) + 1)
     for person in STAFF["staff"]:
         people[person["sprite"]] = noun(NOUNS["people"][person["id"]])
     for place, frame in zip(STAFF["owl"], (noun(NOUNS["owl"]), owl_step(-1), owl_step(1))):

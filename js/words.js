@@ -1,6 +1,4 @@
 // How the page says things: names, dates, floors and amounts. Always El Segundo time, always lower case.
-import { centsOf } from './money.js'
-
 const HERE = 'America/Los_Angeles'
 const part = (date, how) => new Intl.DateTimeFormat('en-US', { timeZone: HERE, ...how }).format(date).toLowerCase().replace(/\s/g, ' ')
 
@@ -21,7 +19,7 @@ export const inWords = n => n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 1
 export const many = n => n.toLocaleString('en-US')
 
 export const cash = cents => cents < 100 ? (cents === 1 ? '1 cent' : `${cents} cents`) : '$' + many(Math.floor(cents / 100)) + '.' + String(cents % 100).padStart(2, '0')
-export const sol = n => `${n >= 100 ? n.toFixed(1) : n >= 1 ? n.toFixed(2) : n >= 0.001 ? n.toFixed(4) : n.toFixed(6)} sol`
+export const amount = (n, kind) => `${n >= 100 ? n.toFixed(1) : n >= 1 ? n.toFixed(2) : n >= 0.001 ? n.toFixed(4) : n.toFixed(6)} ${kind}`
 export function share(part) {
   const p = part * 100
   return p < 0.1 ? 'less than 0.1%' : p > 99.9 ? 'nearly all' : `${p.toFixed(1).replace(/\.0$/, '')}%`
@@ -47,12 +45,12 @@ export const sending = (who, url) => ({ title: `${spoken(who)}, office noun`, te
 // What goes under the caption, in three parts: what's on their desk, how much sol that is and when it was read, and
 // their note. If we couldn't read it, it says nothing about it.
 const HALF_A_DAY = 43200000
-export function onDesk(who, held, usd) {
+export function onDesk(who, held) {
   const note = who.note ? stop(who.note) : ''
   if (who.kind === 'old') return ['nothing on the desk.', '', note]
-  if (!held || !(usd > 0)) return ['', '', note]
-  const cents = centsOf(held.sol, usd), at = Date.parse(held.read), when = Date.now() - at < HALF_A_DAY ? `at ${clock(at)}` : `on ${day(at)}`
-  return [`${held.sol <= 0 ? 'nothing' : cents < 1 ? 'less than a cent' : cash(cents)} on the desk.`, held.sol <= 0 ? '' : `${sol(held.sol)} ${when}.`, note]
+  if (!held) return ['', '', note]
+  const { much, kind, cents, read } = held, when = Date.now() - read < HALF_A_DAY ? `at ${clock(read)}` : `on ${day(read)}`
+  return [`${much <= 0 ? 'nothing' : cents < 1 ? 'less than a cent' : cash(cents)} on the desk.`, much <= 0 ? '' : `${amount(much, kind)} ${when}.`, note]
 }
 
 // How many windows are still dark, and where to find some of them. The second part's what you press.
@@ -62,23 +60,26 @@ export function stillDark(all, here, floor, owl) {
 }
 
 // What's in it. Anybody can make a pool for any coin, and somebody's made OFFICENOUN a second one, so its own
-// pool isn't quite all the money there is.
-export const inIt = (sol, cents, pool) => sol <= 0 ? "nothing. there's no money in it." : cents < 1 ? "less than a cent. that's all the money really in it."
-  : `${cash(cents)}. ${pool ? "that's the sol in its own pool. we don't count the ones other people have made." : "that's all the money really in it."}`
+// pool isn't quite all the money there is. Nobody but the office is holding the pool of a coin that's marked as ours.
+export const inIt = (who, { much, cents }) => much <= 0 ? "nothing. there's no money in it." : `${cents < 1 ? 'less than a cent' : cash(cents)}. ${
+  who.kind === 'pool' ? "that's the sol in its own pool. we don't count the ones other people have made." : `that's all the money really in it${who.pool === 'ours' ? ', and the office could take it out' : ''}.`}`
 
 // How many of an old one have left the office. One of them left whole, on the day it was made.
 const allGone = who => who.out >= who.made
 export const wentOut = who => !who.out ? 'none of them.' : `${allGone(who) ? 'all ' : ''}${many(who.out)} of them.`
 export const promise = who => `we made this coin, ${allGone(who) ? "we don't hold any" : 'we hold some'}, and it promises nothing.`
 
-// When the money was read. The price of sol is read on its own, so when that's from another time, we say so.
+// When the money was read. What a sol costs is read on its own, so when that's from another time, we say so. The same
+// goes for eth and bnb.
 // Anybody whose own clock says something else is told whose time it is.
 const HOUR = 3600000
 const mine = (date, timeZone) => new Intl.DateTimeFormat('en-US', { day: 'numeric', hour: 'numeric', minute: 'numeric', timeZone }).format(date)
 const ours = date => mine(date) === mine(date, HERE) ? '' : ', el segundo time'
-const priceFrom = (at, priced) => Math.abs(at - priced) > HOUR ? ` the price of sol is from ${readAt(priced)}.` : ''
-export const read = (at, priced) => `read at ${readAt(at)}${ours(at)}.${priceFrom(at, priced)}`
-export function counted(times, priced) {
+const priceFrom = (at, priced, kind) => Math.abs(at - priced) > HOUR ? ` the price of ${kind} is from ${readAt(priced)}.` : ''
+export const read = (at, priced, kind) => `read at ${readAt(at)}${ours(at)}.${priceFrom(at, priced, kind)}`
+// Everything that's been read, for the tin.
+export function counted(desks) {
+  const times = desks.map(held => held.read), prices = new Map(desks.map(held => [held.kind, held.priced]))
   const first = Math.min(...times), last = Math.max(...times)
-  return `counted at ${readAt(last)}${ours(last)}.${last - first > HOUR ? ` some of it hasn't been counted since ${readAt(first)}.` : ''}${priceFrom(last, priced)}`
+  return `counted at ${readAt(last)}${ours(last)}.${last - first > HOUR ? ` some of it hasn't been counted since ${readAt(first)}.` : ''}${[...prices].map(([kind, priced]) => priceFrom(last, priced, kind)).join('')}`
 }

@@ -90,6 +90,7 @@ export function litRoom(room, person, swing = 0) {
   if (person) lay(k => k.drawImage(person, nx, ny))
   desk(g, w, top, h, tone, light)
   if (kind === 'laptop') stamp(g, px, py + 1, LAPTOP, INK)
+  if (special?.front) lay(special.front(room), 0.04)
   return c
 }
 

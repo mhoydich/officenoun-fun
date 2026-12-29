@@ -1,12 +1,15 @@
 // Somebody's file: one sheet of paper, printed in Jost and filled in by typewriter.
 import { sheet as blank, stamp } from './paint.js'
 import { layDown } from './faces.js'
-import { centsOf } from './money.js'
-import { born, cash, day, floorName, inIt, joke, many, promise, read, sending, share, sol, spoken, wentOut } from './words.js'
+import { inside } from './money.js'
+import { amount, born, cash, day, floorName, inIt, joke, many, promise, read, sending, share, spoken, wentOut } from './words.js'
 
 // The one coin that's left pump.fun's curve, and when.
 const LEFT = { OFFICENOUN: '2026-12-21T04:51:24Z' }
-const SAME = { OFFICENOUN: 'other coins use the same name. ours is the one at this address, all of it.' }
+const SAME = { OFFICENOUN: 'other coins use the same name. four of them are ours too, on floors 10, 9, 6 and 3. this one is the one at this address, all of it.' }
+// Those four, and what one of them charges.
+const DESKS = "four of our coins have this name, on floors 10, 9, 6 and 3, and each has a chain of its own. nothing joins them up, so this one can't move to another chain. none of them is OFFICENOUN."
+const TAX = { 'OFFICEDESK-BNB': 'every trade pays a 1% tax for its first year, and the office gets it.' }
 
 function el(tag, more = {}, ...inside) {
   const e = document.createElement(tag)
@@ -17,6 +20,7 @@ function el(tag, more = {}, ...inside) {
 // The same as a birthday, without the day of the week.
 const left = iso => born(Date.parse(iso)).replace(/^\w+ /, '').replace(/, (?=\d+:)/, ' at ')
 const typed = (label, ...inside) => el('div', { class: 'row' }, el('dt', {}, label), el('dd', {}, ...inside))
+const link = (href, words) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, words)
 
 // A paperclip, as much of it as you see from this side.
 const WIRE = ['#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '...#..#', '...#..#', '...#..#', '....##.']
@@ -32,13 +36,13 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
   let who = null
 
   function petty(p) {
-    const now = money(), v = now?.coins?.[p.id]
+    const held = inside(money(), p.id)
     if (p.kind === 'old') return [el('p', {}, 'none. it never had a market of its own.')]
-    if (!v || !(now.solUsd > 0)) return [el('p', {}, "we couldn't read it. we'll look again in a bit.")]
-    const cents = centsOf(v.sol, now.solUsd)
+    if (!held) return [el('p', {}, "we couldn't read it. we'll look again in a bit.")]
+    const { much, kind, cents } = held
     const canvas = el('canvas', { role: 'img', 'aria-label': cents ? `${cash(cents)}, laid out in notes and coins` : 'nothing' })
     canvas.dataset.cents = cents
-    return [el('p', {}, inIt(v.sol, cents, p.kind === 'pool')), cents > 0 && canvas, el('p', { class: 'read' }, `${v.sol > 0 ? sol(v.sol) + ', ' : ''}${read(Date.parse(v.read || now.read), Date.parse(now.solUsdRead))}`)]
+    return [el('p', {}, inIt(p, held)), cents > 0 && canvas, el('p', { class: 'read' }, `${much > 0 ? amount(much, kind) + ', ' : ''}${read(held.read, held.priced, kind)}`)]
   }
   function whose(p) {
     if (p.kind === 'old') return null
@@ -86,9 +90,11 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
         p.kind === 'old' && p.out != null && typed('left the office', wentOut(p)),
         v?.last && typed('last in', day(Date.parse(v.last))),
         p.note && typed('note', el('span', { class: 'red' }, p.note + '.')),
+        TAX[p.id] && typed('tax', TAX[p.id]),
+        p.kind === 'desk' && typed('same name', DESKS),
         typed('address', address, SAME[p.id] && el('p', { class: 'red' }, SAME[p.id]), copy)),
       el('p', { class: 'promise' }, promise(p)),
-      el('p', { class: 'ways' }, p.pump && el('a', { href: p.pump, target: '_blank', rel: 'noopener noreferrer' }, 'its page on pump.fun'), el('a', { href: p.chainLink, target: '_blank', rel: 'noopener noreferrer' }, 'see it on the chain')),
+      el('p', { class: 'ways' }, p.pump && link(p.pump, 'its page on pump.fun'), p.launch && link(p.launch.page, `its page on ${p.launch.on}`), link(p.chainLink, 'see it on the chain'), p.about && link(p.about, 'our own page about all four')),
       el('p', { class: 'ways' }, step('before', before), step('after', after)),
       el('p', { class: 'ways' }, back('link')))
   }
