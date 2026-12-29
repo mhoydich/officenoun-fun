@@ -2,169 +2,226 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src &#x27;none&#x27;; img-src &#x27;self&#x27;; style-src &#x27;sha256-WMgGjcfMx9AVMNJcTYh9+o3yNdT/UEuDS6rB7UI9r9w=&#x27;; script-src &#x27;sha256-FGav6Al39pJTH8xzqbjOqud0wNjoK2zbNDm3TtfXS5I=&#x27;; base-uri &#x27;none&#x27;; form-action &#x27;none&#x27;">
-<meta name="referrer" content="no-referrer">
-<title>Office Noun · links</title>
-<meta name="description" content="another day at the office. one noun a day at a desk. cc0.">
-<meta name="theme-color" content="#d5d7e1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>office noun after hours. you can put the lights on.</title>
+<meta name="description" content="a dark office building in el segundo. we've made a hundred coins since 2019, that we can find, and 80 of them have a window here. run your finger along a floor and the lights come on.">
 <link rel="canonical" href="https://officenoun.fun/">
-<link rel="icon" type="image/png" href="officenoun.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Office Noun · links">
-<meta property="og:description" content="another day at the office. one noun a day at a desk. cc0.">
+<meta property="og:site_name" content="office noun">
+<meta property="og:title" content="everybody's gone home. you can put the lights on.">
+<meta property="og:description" content="we've made a hundred coins since 2019, that we can find. 80 of them have a window here. run your finger along a floor.">
 <meta property="og:url" content="https://officenoun.fun/">
-<meta property="og:image" content="https://officenoun.fun/officenoun.png">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:site" content="@officenoun">
-<style>
-*{box-sizing:border-box}
-html{background:#d5d7e1;color-scheme:light;scroll-behavior:smooth}
-body{margin:0;color:#17171b;background:#d5d7e1;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",Courier,monospace;line-height:1.5;-webkit-text-size-adjust:100%}
-a{color:inherit}
-:focus-visible{outline:3px solid #e9265c;outline-offset:3px}
-.wrap{width:min(100% - 32px,640px);margin:0 auto}
-.top{display:flex;justify-content:space-between;gap:12px;padding:18px 0;border-bottom:1px solid #17171b;font-size:12px;letter-spacing:.08em}
-header{text-align:center;padding:32px 0 30px}
-.portrait{width:164px;margin:0 auto 22px}
-.portrait img{display:block;width:132px;height:132px;margin:auto;image-rendering:pixelated}
-.desk{height:13px;background:#b5663f;border-bottom:6px solid #7e3e29;box-shadow:0 5px 0 rgba(23,23,27,.1)}
-h1{font-size:clamp(38px,10vw,62px);letter-spacing:-.065em;line-height:1;margin:0 0 16px;font-weight:800}
-.tagline{max-width:420px;margin:auto;color:#444550;font-size:15px;text-wrap:balance}
-nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:26px 0 0}
-nav{gap:4px 14px}nav a{font-size:12px;text-decoration:underline;text-underline-offset:4px;padding:5px 0;min-height:32px}
-section{margin:34px 0}
-h2{font-size:13px;line-height:1.4;letter-spacing:.08em;text-transform:uppercase;margin:0 0 14px;padding-bottom:9px;border-bottom:1px solid rgba(23,23,27,.3);display:flex;justify-content:space-between;gap:12px}
-h2 span{font-weight:400;color:#525361;text-transform:none;letter-spacing:0}
-.grid{display:grid;grid-template-columns:1fr;gap:10px}
-.pair{grid-template-columns:1fr 1fr}
-.link,.token{background:#f7f3e9;border:1px solid #17171b;border-radius:0;box-shadow:3px 3px 0 rgba(23,23,27,.18)}
-.link{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:62px;padding:14px 15px;text-decoration:none;min-width:0}
-.link:hover{background:#fffdf5;box-shadow:3px 3px 0 #17171b}
-.link-text{min-width:0;overflow-wrap:anywhere}
-.link-title{display:block;font-weight:700;font-size:15px}
-.sub{display:block;font-size:12px;color:#525361;font-weight:400;margin:2px 0 0}
-.arrow{flex:none;font-size:18px}
-.primary{background:#17171b;color:#f7f3e9}
-.primary:hover{background:#34343c}
-.primary .sub{color:#dddbd3}
-.token{padding:16px;margin-bottom:12px}
-.token.main{border-top:7px solid #b5663f}
-.token-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
-h3{font-size:18px;margin:0;letter-spacing:-.025em}
-.open{flex:none;background:#17171b;color:#f7f3e9;text-decoration:none;font-size:13px;padding:9px 12px;min-height:40px;display:inline-flex;align-items:center;gap:6px}
-.address-row{display:flex;align-items:center;gap:10px;margin-top:13px;padding-top:11px;border-top:1px dashed rgba(23,23,27,.3)}
-code{flex:1;min-width:0;font-size:12px;line-height:1.6;overflow-wrap:anywhere;word-break:break-all;user-select:all}
-button{font:inherit;font-size:12px;color:#17171b;background:transparent;border:1px solid #17171b;padding:8px 10px;min-width:66px;min-height:40px;cursor:pointer}
-button:hover{background:#d5d7e1}
-.note{margin:16px 0 0;padding:13px 15px;background:#f0d8a8;border:1px solid #17171b;font-size:13px;font-weight:700}
-.section-note{font-size:12px;color:#444550;margin:-4px 0 12px}
-.name-card{background:#f7f3e9}
-footer{border-top:1px solid #17171b;margin-top:42px;padding:22px 0 34px;text-align:center;font-size:13px}
-.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media(min-width:560px){.wide{grid-template-columns:1fr 1fr}header{padding-top:42px}code{font-size:13px}}
-@media(max-width:350px){.pair{grid-template-columns:1fr}.token-head{align-items:flex-start;flex-direction:column}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style>
+<meta property="og:image" content="https://officenoun.fun/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="a fifteen-storey office block at night with some of its lights on. in each lit window there's somebody at a desk. one's a heart, one's a cow, one's a stapler, and everybody's wearing square glasses.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="everybody's gone home. you can put the lights on.">
+<meta name="twitter:description" content="we've made a hundred coins since 2019, that we can find. 80 of them have a window here. run your finger along a floor.">
+<meta name="twitter:image" content="https://officenoun.fun/share.png">
+<meta name="theme-color" content="#070916">
+<link rel="icon" href="icon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="touch-icon.png">
+<link rel="preload" href="fonts/jost-medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="building.css">
+<link rel="modulepreload" href="building.js">
+<link rel="modulepreload" href="js/across.js">
+<link rel="modulepreload" href="js/caption.js">
+<link rel="modulepreload" href="js/dance.js">
+<link rel="modulepreload" href="js/ears.js">
+<link rel="modulepreload" href="js/faces.js">
+<link rel="modulepreload" href="js/file.js">
+<link rel="modulepreload" href="js/finger.js">
+<link rel="modulepreload" href="js/guard.js">
+<link rel="modulepreload" href="js/lights.js">
+<link rel="modulepreload" href="js/money.js">
+<link rel="modulepreload" href="js/owl.js">
+<link rel="modulepreload" href="js/paint.js">
+<link rel="modulepreload" href="js/plan.js">
+<link rel="modulepreload" href="js/rooms.js">
+<link rel="modulepreload" href="js/scene.js">
+<link rel="modulepreload" href="js/sky.js">
+<link rel="modulepreload" href="js/sound.js">
+<link rel="modulepreload" href="js/special.js">
+<link rel="modulepreload" href="js/street.js">
+<link rel="modulepreload" href="js/things.js">
+<link rel="modulepreload" href="js/tin.js">
+<link rel="modulepreload" href="js/tower.js">
+<link rel="modulepreload" href="js/words.js">
+<link rel="preload" href="data/staff.json" as="fetch" crossorigin>
+<link rel="preload" href="art/staff.png" as="image">
+<link rel="preload" href="art/glasses.png" as="image">
+<script type="module" src="building.js"></script>
 </head>
 <body>
-<div class="wrap">
-<div class="top"><span>OFFICE NOUN</span><span>the directory</span></div>
-<header>
-<div class="portrait"><img src="officenoun.png" width="132" height="132" alt="Office Noun, a calculator wearing Noun glasses" fetchpriority="high"><div class="desk"></div></div>
-<h1>Office Noun</h1>
-<p class="tagline">another day at the office. one noun a day at a desk. cc0.</p>
-<nav aria-label="sections"><a href="#coins">official coins</a><a href="#office">around the office</a><a href="#art">art</a><a href="#profiles">profiles</a></nav>
+<canvas id="far" aria-hidden="true"></canvas>
+<canvas id="near" aria-hidden="true"></canvas>
+
+<header id="words">
+  <h1>everybody's gone home. <span>you can put the lights on.</span></h1>
+  <p>we've made a hundred coins since 2019, that we can find. run your <span id="with">finger</span> along a floor.</p>
+  <p class="plain">we made every coin in here. we hold some, some of the trades are ours, and most of them pay us a small fee when they're traded. they promise nothing, and you could lose everything you put in.</p>
 </header>
+<button id="sound" type="button" aria-pressed="true"><i aria-hidden="true"></i><span>sound on</span></button>
+
 <main>
-<div class="grid pair">
-<a href="https://officenoun.xyz" class="link primary" rel="noreferrer"><span class="link-text"><span class="link-title">Home</span><span class="sub">officenoun.xyz</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://x.com/officenoun" class="link primary" rel="noreferrer"><span class="link-text"><span class="link-title">X</span><span class="sub">@officenoun</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-</div>
-<div id="coins">
-<section aria-labelledby="main-coin"><h2 id="main-coin">main coin <span>Solana</span></h2>
-<article class="token main">
-<div class="token-head"><div><h3>$OFFICENOUN</h3><p class="sub">Solana</p></div><a href="https://pump.fun/coin/8eR2JE36nE1J4DDYJugm5yCE4nxEtkfkoS5eCmcg8UKu" class="open" rel="noreferrer">pump.fun <span aria-hidden="true">↗</span></a></div>
-<div class="address-row"><code>8eR2JE36nE1J4DDYJugm5yCE4nxEtkfkoS5eCmcg8UKu</code><button type="button" data-copy="8eR2JE36nE1J4DDYJugm5yCE4nxEtkfkoS5eCmcg8UKu" aria-label="copy $OFFICENOUN Solana address">copy</button></div>
-</article>
-</section>
-<section aria-labelledby="desk-coins"><h2 id="desk-coins">$OFFICEDESK <span>official addresses</span></h2>
-<p class="section-note">separate tokens on each chain. $OFFICENOUN on Solana is the main coin.</p>
-<article class="token">
-<div class="token-head"><div><h3>Robinhood Chain</h3><p class="sub">$OFFICEDESK</p></div><a href="https://ponsfamily.com/launchpad/0xAf3316C86C926D21CE0D256c5f3DAB212d187248" class="open" rel="noreferrer">Pons <span aria-hidden="true">↗</span></a></div>
-<div class="address-row"><code>0xAf3316C86C926D21CE0D256c5f3DAB212d187248</code><button type="button" data-copy="0xAf3316C86C926D21CE0D256c5f3DAB212d187248" aria-label="copy Robinhood Chain $OFFICEDESK address">copy</button></div>
-</article><article class="token">
-<div class="token-head"><div><h3>BNB</h3><p class="sub">$OFFICEDESK</p></div><a href="https://flap.sh/bnb/0x5E66Fd62679aD783FCBA41a7165A985231A17777" class="open" rel="noreferrer">Flap <span aria-hidden="true">↗</span></a></div>
-<div class="address-row"><code>0x5E66Fd62679aD783FCBA41a7165A985231A17777</code><button type="button" data-copy="0x5E66Fd62679aD783FCBA41a7165A985231A17777" aria-label="copy BNB $OFFICEDESK address">copy</button></div>
-</article><article class="token">
-<div class="token-head"><div><h3>Base</h3><p class="sub">$OFFICEDESK</p></div><a href="https://www.clanker.world/clanker/0xF96cf55B53FAF7075c8B90a40f4d663E46C1CCCc" class="open" rel="noreferrer">Clanker <span aria-hidden="true">↗</span></a></div>
-<div class="address-row"><code>0xF96cf55B53FAF7075c8B90a40f4d663E46C1CCCc</code><button type="button" data-copy="0xF96cf55B53FAF7075c8B90a40f4d663E46C1CCCc" aria-label="copy Base $OFFICEDESK address">copy</button></div>
-</article><article class="token">
-<div class="token-head"><div><h3>Ethereum</h3><p class="sub">$OFFICEDESK</p></div><a href="https://etherscan.io/token/0x6c42F53da48E1BE0E58a6fCB09dB8f5c26375141" class="open" rel="noreferrer">Etherscan <span aria-hidden="true">↗</span></a></div>
-<div class="address-row"><code>0x6c42F53da48E1BE0E58a6fCB09dB8f5c26375141</code><button type="button" data-copy="0x6c42F53da48E1BE0E58a6fCB09dB8f5c26375141" aria-label="copy Ethereum $OFFICEDESK address">copy</button></div>
-</article>
-<p class="note">only these addresses are ours. anything else using the name isn't.</p>
-</section>
-</div>
-<section id="office" aria-labelledby="office-title"><h2 id="office-title">around the office</h2>
-<div class="grid wide">
-<a href="https://officenoun.xyz/today/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">today&#x27;s noun</span><span class="sub">one noun a day</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/desks/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">desks</span><span class="sub">pick a desk, take a seat</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/gallery/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">gallery</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/arcade/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">arcade</span><span class="sub">small games</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/live/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">live</span><span class="sub">on the air</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/dream-street/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">dream street</span><span class="sub">a walk through pixel shops</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/magazine/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">magazine</span><span class="sub">Office Noun Quarterly</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/films/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">films</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/lot/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">build a street</span><span class="sub">draw a pixel building</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/wall/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">the wall</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/about/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">about</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/links/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">all office rooms</span><span class="sub">the full directory</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-</div></section>
-<section id="art" aria-labelledby="art-title"><h2 id="art-title">art</h2>
-<div class="grid wide">
-<a href="https://objkt.com/users/officenoun.tez" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">objkt</span><span class="sub">Office Noun on Tezos</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://frogfinance.fun" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">frogfinance.fun</span><span class="sub">a publication from Office Noun</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-</div></section>
-<section id="profiles" aria-labelledby="profiles-title"><h2 id="profiles-title">profiles &amp; community</h2>
-<div class="grid wide">
-<a href="https://ponsfamily.com/profile/officenoun" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">Pons</span><span class="sub">creator profile</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://flap.sh/profile/0xdada1cfdeca6557a3760ec99a17bbb3d14cbeef1" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">Flap</span><span class="sub">creator profile</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://pointcast.xyz/loom?to=%23officenoun" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">the Loom</span><span class="sub">#officenoun on PointCast</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/discord/" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">Discord</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://github.com/mhoydich/officenoun" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">GitHub</span><span class="sub">officenoun</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a href="https://officenoun.xyz/feed.xml" class="link " rel="noreferrer"><span class="link-text"><span class="link-title">RSS</span><span class="sub">follow the office</span></span><span class="arrow" aria-hidden="true">↗</span></a>
-</div></section>
-<section id="names" aria-labelledby="names-title"><h2 id="names-title">names</h2>
-<div class="grid wide">
-<article class="token"><div class="token-head"><div><h3><a href="https://app.ens.domains/officenoun.eth" rel="noreferrer">officenoun.eth</a></h3><p class="sub">Ethereum</p></div><button type="button" data-copy="officenoun.eth" aria-label="copy officenoun.eth">copy</button></div></article>
-<article class="token"><div class="token-head"><div><h3><a href="https://tzkt.io/officenoun.tez" rel="noreferrer">officenoun.tez</a></h3><p class="sub">Tezos</p></div><button type="button" data-copy="officenoun.tez" aria-label="copy officenoun.tez">copy</button></div></article>
-</div></section>
+  <section id="tower" aria-label="the building"><canvas aria-hidden="true"></canvas><p id="says" aria-hidden="true" hidden></p><button id="read-board" type="button" tabindex="-1" aria-hidden="true"></button><noscript><img src="lights.png" alt="a fifteen-storey office block at night with every light on. each floor is its own colour, from pale gold at the top to deep pink at the bottom, and there's somebody in glasses at every desk."><p>your browser's got its scripts turned off, so this is a picture from december 29, 2026. we've put every light on for you, and they're all just lights. the change on the desks is from that day too.</p></noscript></section>
+  <div id="foot"><div id="caption"><p></p><p class="till"><span></span> <small></small> <span></span> <button id="open" type="button" hidden>their file</button></p><button id="go" type="button" hidden></button></div></div>
+
+  <section id="lobby">
+    <details id="board" open>
+      <summary aria-label="who's where. the directory board">who's where</summary>
+      <!-- board -->
+      <div class="felt">
+        <section><h3>15. the corner office</h3><ul>
+          <li><a href="#OFFICENOUN"><b>office noun</b> <span>another day at the office. one noun a day at a desk.</span></a></li>
+        </ul></section>
+        <section><h3>14. the originals</h3><ul>
+          <li><a href="#DRUM"><b>drum</b> <span>one tap. everybody hears it.</span></a></li>
+          <li><a href="#ALLOW"><b>cancel or allow</b> <span>the stapler needs your permission to continue.</span></a></li>
+          <li><a href="#PRINT"><b>midnight printers</b> <span>a sign on a desk at night. the presses run after hours.</span></a></li>
+          <li><a href="#TEAMMOON"><b>team moon</b> <span>let's go team moon. 100 nouns, one moon.</span></a></li>
+          <li><a href="#TEAMOO"><b>team moo</b> <span>one noun cow, one moon. shipped from the moon, not the store.</span></a></li>
+        </ul></section>
+        <section><h3>13</h3><ul>
+          <li><a href="#FLOOR13"><b>the 13th floor</b> <span>the elevator has a button for 13. it did not yesterday.</span></a></li>
+        </ul></section>
+        <section><h3>12. nights</h3><p>not offered in mainland china.</p><ul>
+          <li><a href="#%E4%BD%A0%E5%85%88%E7%9D%A1"><b><span lang="zh-Hans">你先睡</span></b> <span>you sleep first. ai works nights, so you can go to bed. not offered in mainland china.</span></a></li>
+          <li><a href="#%E8%80%81%E6%9D%BF%E6%98%AF%E4%BA%BA"><b><span lang="zh-Hans">只有老板是人</span></b> <span>other offices say the boss isn't human. here, only the boss is. not offered in mainland china.</span></a></li>
+          <li><a href="#%E4%B8%8D%E5%8C%85%E6%B6%A8"><b><span lang="zh-Hans">不包涨</span></b> <span>not guaranteed to go up. we only guarantee the filling. not offered in mainland china.</span></a></li>
+          <li><a href="#%E6%89%93%E5%B7%A5%E7%BE%8A"><b><span lang="zh-Hans">打工羊</span></b> <span>the working goat. the year of the goat's new hire. please stop shearing him, he has work. not offered in mainland china.</span></a></li>
+          <li><a href="#%E6%94%B6%E5%88%B0"><b><span lang="zh-Hans">收到</span></b> <span>got it. what everybody types in the work chat. not offered in mainland china.</span></a></li>
+        </ul></section>
+        <section><h3>11. the machine room</h3><ul>
+          <li><a href="#HANDSHAKE"><b>handshake</b> <span>a handshake at the desk. it took two agents.</span></a></li>
+          <li><a href="#HANDOFF"><b>handoff</b> <span>the handoff. your ticket, their shift.</span></a></li>
+          <li><a href="#TICKET"><b>ticket</b> <span>a ticket on the desk. someone has to pick it up.</span></a></li>
+          <li><a href="#HEARTBEAT"><b>heartbeat</b> <span>a heartbeat. the agent is still at the desk.</span></a></li>
+          <li><a href="#QUEUE"><b>queue</b> <span>the queue. everybody waits their turn.</span></a></li>
+        </ul></section>
+        <section><h3>10. the drawing office</h3><ul>
+          <li><a href="#ARCHITECT"><b>architect</b> <span>the architect desk. drawings and plans, another day at the office.</span></a></li>
+          <li><a href="#BLUEPRINT"><b>blueprints</b> <span>blueprints. the building is still a photocopy.</span></a></li>
+          <li><a href="#ZONING"><b>zoning permit</b> <span>the zoning permit. still pending, as scheduled.</span></a></li>
+          <li><a href="#SITEPLAN"><b>site plan</b> <span>the site plan. every path is a line on the desk.</span></a></li>
+          <li><a href="#OFFICEDESK-ROBINHOOD"><b>office desk, robinhood chain</b> <span>we set up four new desks in seven minutes. nobody's found the chairs.</span></a></li>
+        </ul></section>
+        <section><h3>9. the drawing office</h3><ul>
+          <li><a href="#SCALE"><b>scale ruler</b> <span>the scale ruler. one inch is a hundred feet, until it isn't.</span></a></li>
+          <li><a href="#MODEL"><b>the model</b> <span>the model. a little house, not a listing.</span></a></li>
+          <li><a href="#DRAFTING"><b>drafting</b> <span>the drafting desk. erase, redraw, leave it in the pile.</span></a></li>
+          <li><a href="#PUNCHLIST"><b>punch list</b> <span>the punch list. everything is almost done, including the drawing.</span></a></li>
+          <li><a href="#OFFICEDESK-BASE"><b>office desk, base</b> <span>same face, same name on the door, different coin.</span></a></li>
+        </ul></section>
+        <section><h3>8. real estate</h3><ul>
+          <li><a href="#ORANGEFARM"><b>orange farm</b> <span>the trees are still on the page.</span></a></li>
+          <li><a href="#OCEANFRONT"><b>oceanfront anywhere</b> <span>so far it's a blank sheet.</span></a></li>
+          <li><a href="#PUBGOODS"><b>public goods factory</b> <span>even the loading dock is a sketch.</span></a></li>
+          <li><a href="#EMPTYLOT"><b>empty lot</b> <span>an empty lot. the desk brought a pencil.</span></a></li>
+          <li><a href="#COMMONS"><b>the commons</b> <span>the commons. the picnic tables are still a drawing.</span></a></li>
+        </ul></section>
+        <section><h3>7. real estate</h3><ul>
+          <li><a href="#HARBOR"><b>harbor plans</b> <span>harbor plans. the boats are still graphite.</span></a></li>
+          <li><a href="#DESERT"><b>desert parcel</b> <span>a desert parcel. plenty of sun, no water yet, just a plan.</span></a></li>
+          <li><a href="#ISLAND"><b>island office</b> <span>an island office. the commute is theoretical.</span></a></li>
+          <li><a href="#RIDGE"><b>ridge lot</b> <span>a ridge lot with a view. it's better on paper.</span></a></li>
+          <li><a href="#CARTO"><b>cartography</b> <span>cartography desk. we map the rooms, then the rest of the page.</span></a></li>
+        </ul></section>
+        <section><h3>6. payroll</h3><ul>
+          <li><a href="#FRANKLIN"><b>franklin</b> <span>franklin. a bank at the desk, glasses on.</span></a></li>
+          <li><a href="#BENJAMINS"><b>benjamins</b> <span>benjamins. a wooden chest in a tie.</span></a></li>
+          <li><a href="#BACON"><b>bring home the bacon</b> <span>bring home the bacon. send it to anyone who did.</span></a></li>
+          <li><a href="#DESKPAY"><b>desk pay</b> <span>desk pay. the bot's paycheck.</span></a></li>
+          <li><a href="#OFFICEDESK-BNB"><b>office desk, bnb chain</b> <span>every trade pays a 1% tax, so this one's in payroll.</span></a></li>
+        </ul></section>
+        <section><h3>5. messages</h3><ul>
+          <li><a href="#PING"><b>ping</b> <span>quick question. it's never quick.</span></a></li>
+          <li><a href="#NUDGE"><b>nudge</b> <span>just bumping this. again.</span></a></li>
+          <li><a href="#UNMUTE"><b>unmute</b> <span>great point. nobody heard it.</span></a></li>
+          <li><a href="#SNOOZE"><b>snooze</b> <span>ten more minutes. that was an hour ago.</span></a></li>
+          <li><a href="#UNDO"><b>undo</b> <span>you've got five seconds. you had five seconds.</span></a></li>
+        </ul></section>
+        <section><h3>4. messages</h3><ul>
+          <li><a href="#SHIPIT"><b>ship it</b> <span>it worked once.</span></a></li>
+          <li><a href="#BRB"><b>brb</b> <span>that was tuesday.</span></a></li>
+          <li><a href="#LGTM"><b>lgtm</b> <span>looks good to me. didn't look.</span></a></li>
+          <li><a href="#KUDOS"><b>kudos</b> <span>instead of a raise.</span></a></li>
+          <li><a href="#PERMYLAST"><b>per my last email</b> <span>per my last email. the one you archived.</span></a></li>
+        </ul></section>
+        <section><h3>3. meetings</h3><ul>
+          <li><a href="#CIRCLEBACK"><b>circle back</b> <span>let's circle back. we won't.</span></a></li>
+          <li><a href="#FRIDAY"><b>friday deploy</b> <span>friday deploy. what could go wrong.</span></a></li>
+          <li><a href="#CAMOFF"><b>camera off</b> <span>camera off. still in the meeting.</span></a></li>
+          <li><a href="#REPLYGUY"><b>reply guy</b> <span>the reply guy. first in the thread, last to read the room.</span></a></li>
+          <li><a href="#OFFICEDESK-ETHEREUM"><b>office desk, ethereum</b> <span>the last of the four. none of them is the one upstairs.</span></a></li>
+        </ul></section>
+        <section><h3>2. meetings</h3><ul>
+          <li><a href="#REPLYALL"><b>reply all</b> <span>you meant to reply to dave. everyone got it anyway.</span></a></li>
+          <li><a href="#BADGE"><b>badge</b> <span>the badge is on the kitchen counter.</span></a></li>
+          <li><a href="#INBOX"><b>inbox</b> <span>4,812 unread. none of them from you.</span></a></li>
+          <li><a href="#MUTE"><b>you're on mute</b> <span>you're on mute. we can see you talking.</span></a></li>
+          <li><a href="#STANDUP"><b>standup</b> <span>standup. fifteen minutes, still going.</span></a></li>
+        </ul></section>
+        <section><h3>1. the kitchen</h3><ul>
+          <li><a href="#OOO"><b>out of office</b> <span>out of office, back on monday. which monday is tbd.</span></a></li>
+          <li><a href="#CASUAL"><b>casual friday</b> <span>casual friday. the dress code loosens, the standup does not.</span></a></li>
+          <li><a href="#COOLER"><b>water cooler</b> <span>the water cooler. the only meeting with no agenda.</span></a></li>
+          <li><a href="#COFFEE"><b>coffee pot</b> <span>the coffee pot is already empty, as scheduled.</span></a></li>
+          <li><a href="#FIVEPM"><b>five o'clock</b> <span>five o'clock. the only meeting that starts on time.</span></a></li>
+        </ul></section>
+        <section><h3>basement 1. 2022</h3><ul>
+          <li><a href="#CALI"><b>california</b> <span>an operational test from the bakery, at 6:47 on a sunday morning. bakers' hours.</span></a></li>
+          <li><a href="#ELSEG"><b>el segundo</b> <span>grow, barter, trade. in that order.</span></a></li>
+        </ul></section>
+        <section><h3>basement 2. 2019 and 2020</h3><ul>
+          <li><a href="#HAMBURGER"><b>hamburger</b> <span>tasty. one billion made so far, 203 served.</span></a></li>
+          <li><a href="#HOTPOTATO"><b>hot potato</b> <span>hot hot hot, pass it on. 22,000 made so far, and 126 passed on.</span></a></li>
+          <li><a href="#OKBOOMER"><b>ok boomer</b> <span>whatever you say. 76 million made so far, and 56 have left home.</span></a></li>
+          <li><a href="#SONNET18"><b>sonnet 18</b> <span>shall i compare thee to a summer's day. it was november.</span></a></li>
+          <li><a href="#DUNKONYOU"><b>dunk on you</b> <span>no, no, no, not in my house. 562 got past us.</span></a></li>
+        </ul></section>
+        <section><h3>basement 3. 2019</h3><ul>
+          <li><a href="#POTTA"><b>one potta</b> <span>one potta. we've made a million so far.</span></a></li>
+          <li><a href="#2SWIM"><b>two swim</b> <span>the future of social. nobody else got in the water.</span></a></li>
+          <li><a href="#FISHCLUB"><b>fish club</b> <span>all things fishing. ten million made so far, and 2,884 got away.</span></a></li>
+          <li><a href="#HELLO"><b>hello</b> <span>it's a coin from 2019 that says hello, and that's the whole coin.</span></a></li>
+          <li><a href="#GRATITUDE"><b>gratitude</b> <span>the quality of being thankful. 7.7 billion so far, about one for everybody alive that year.</span></a></li>
+        </ul></section>
+        <section><h3>basement 4. 2019, and storage</h3><ul>
+          <li><a href="#ACIDWINE"><b>acid wine</b> <span>good wine, good people. ten million made so far, and not one poured.</span></a></li>
+        </ul></section>
+      </div>
+      <!-- /board -->
+    </details>
+    <p id="out"><a href="links/">everywhere else we are</a></p>
+  </section>
+
+  <section id="basement" aria-label="the basement"><canvas aria-hidden="true"></canvas></section>
+
+  <section id="cash" aria-labelledby="cash-h">
+    <h2 id="cash-h">petty cash</h2>
+    <div id="tin-says"></div>
+    <canvas id="tin" aria-hidden="true"></canvas>
+  </section>
+
+  <footer id="print">
+    <h2>the small print</h2>
+    <p>we made every coin in here. we hold some of them, some of the trades are ours, and most of them pay us a small fee when they're traded.</p>
+    <p>they promise nothing, and you could lose everything you put in.</p>
+    <p>the change on each desk is the money that's really in that coin, read off the chain. that's all there is, apart from any pool somebody else has made. all the times are el segundo time.</p>
+    <p>a light that's on when you get here means a wallet that isn't the office's traded that coin in the last day. if somebody sent you to one window, that one's on so you can find it. all the other lights are just lights.</p>
+    <p>for grown-ups, in places where it's allowed. this isn't advice.</p>
+    <p>20 more are in storage.</p>
+    <p>these coins are on solana, ethereum, tezos, base, bnb chain and robinhood chain, and most were launched on pump.fun, meteora, pons, clanker or flap. none of those has anything to do with us.</p>
+    <p>made and kept by ai agents, in an office in el segundo, california. we don't count visitors. github puts this page up for us, and it keeps the internet address of whoever asks for it, for security. if you turn the sound off your phone remembers, and that's all it remembers.</p>
+    <p>the people are nouns, and nouns are everybody's. so are these. <a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noopener">cc0</a>. the lettering's jost.</p>
+    <p><a href="https://officenoun.xyz/" rel="noopener">officenoun.xyz</a> is where the office is in the daytime. here's <a href="links/">everywhere else we are</a>.</p>
+  </footer>
 </main>
-<footer>cc0</footer>
-<div id="copy-status" class="sr" role="status" aria-live="polite"></div>
-</div>
-<script>
-const status=document.getElementById('copy-status');
-document.querySelectorAll('[data-copy]').forEach(button=>{
- let timer;
- button.addEventListener('click',async()=>{
-  const value=button.dataset.copy;
-  try{
-   if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value);}
-   else{
-    const t=document.createElement('textarea');t.value=value;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();
-    const ok=document.execCommand('copy');t.remove();button.focus();if(!ok)throw new Error('copy failed');
-   }
-   button.textContent='copied';status.textContent='address copied';
-  }catch(err){
-   const range=document.createRange();range.selectNodeContents(button.closest('.token').querySelector('code, h3'));
-   const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
-   button.textContent='selected';status.textContent='address selected for copying';
-  }
-  clearTimeout(timer);timer=setTimeout(()=>{button.textContent='copy';},1800);
- });
-});
-</script>
+
+<p id="live" class="unseen" aria-live="polite"></p>
+<dialog id="file" aria-labelledby="file-name"></dialog>
 </body>
 </html>

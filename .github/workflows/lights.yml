@@ -1,0 +1,94 @@
+# Puts the site up: after every push to main, every half hour with new numbers, and by hand.
+#
+# Before the first time, the repository's settings have to say that Pages is built by GitHub Actions.
+name: lights
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Every half hour, but not on the hour or the half hour itself. That's when GitHub is busiest, and
+    # when it's too busy it leaves some out.
+    #
+    # GitHub switches this off when nothing has happened in the repository for 60 days. Then the numbers
+    # get old and say so, lights go off by themselves after a day, and the next push starts it again
+    # (see wake.yml).
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+
+# Nobody's allowed anything unless their job says so below.
+permissions: {}
+
+# One at a time, in the order they came. Nobody's stopped half way through putting the site up, and
+# nobody's knocked out of the line, so the timer can never make a push go missing.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      # A push always goes up. The timer only bothers if there's something new to say.
+      go: ${{ github.event_name != 'schedule' || steps.read.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # None of the next three can stop a push. If they fail, the site goes up with the last numbers we
+      # have, and the page says when those were read.
+      - name: Ask where the site is
+        id: pages
+        continue-on-error: true
+        uses: actions/configure-pages@v6
+
+      - name: Fetch the numbers that are up there now, to fall back on
+        continue-on-error: true
+        env:
+          SITE: ${{ steps.pages.outputs.base_url }}
+        run: curl --fail --silent --show-error --location --max-time 20 --output "$RUNNER_TEMP/published.json" "${SITE%/}/data/now.json"
+
+      - name: Read new ones
+        id: read
+        continue-on-error: true
+        run: node tools/read.mjs --old "$RUNNER_TEMP/published.json"
+
+      # This one can stop it. The site that's already up stays up.
+      - name: Run the tests
+        run: node --test "test/*.test.mjs"
+
+      # The cards people get when somebody shares a page have to know where the page is. If we couldn't find
+      # out, they say officenoun.fun.
+      - name: Pack everything but the workshop
+        env:
+          SITE: ${{ steps.pages.outputs.base_url }}
+        run: node tools/pack.mjs "$RUNNER_TEMP/site" "$SITE"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  publish:
+    needs: pack
+    if: needs.pack.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

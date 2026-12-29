@@ -1,0 +1,222 @@
+@font-face { font-family: Jost; font-weight: 500; font-display: swap; src: url(fonts/jost-medium.woff2) format("woff2"); }
+@font-face { font-family: Jost; font-weight: 700; font-display: swap; src: url(fonts/jost-bold.woff2) format("woff2"); }
+
+/* --p is one drawn pixel. Everything that's drawn is a whole number of these. */
+:root {
+  --p: 2px; --cream: #fbf1dc; --soft: #cfc6ba; --night: #070916; --paper: #ece3c9; --ink: #23202b; --faint: #6b6152; --red: #a8321f; --earth: #1b1310;
+  --type: "American Typewriter", "Courier Prime", "Courier New", Courier, monospace;
+  color-scheme: dark; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  font: 500 17px/1.4 Jost, "Century Gothic", "Avenir Next", system-ui, sans-serif;
+  background: var(--night); color: var(--cream);
+  /* Two fingers on a laptop, going along a floor, aren't asking for the page before this one. */
+  overscroll-behavior-x: none;
+}
+@media (min-width: 600px) and (min-height: 620px) { :root { --p: 3px; } }
+@media (min-width: 1500px) and (min-height: 960px) { :root { --p: 4px; } }
+/* The smallest phones, where one and a half is still a whole number of whatever the screen's made of. */
+@media (max-width: 345px), (max-height: 345px) and (orientation: landscape) { :root { --p: 1.5px; } }
+/* Hardly any room at all. That's somebody who's made everything a lot bigger. */
+@media (max-width: 275px) { :root { --p: 1px; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3, p, dl, dd, figure { margin: 0; font-weight: 500; }
+canvas { display: block; image-rendering: crisp-edges; image-rendering: pixelated; }
+a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid #ffe48a; outline-offset: 2px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Nothing's drawn until the script's here to draw it. */
+:root:not(.up) :is(canvas, #sound, #foot, #read-board, #cash) { display: none; }
+/* Only the words, until then. If the script never turns up, everything that's only words does. */
+:root:not(.up) main { visibility: hidden; animation: anyway 0s 9s forwards; }
+:root.plain:not(.up) main { visibility: visible; }
+@media (scripting: none) { :root:not(.up) main { visibility: visible; } }
+@keyframes anyway { to { visibility: visible; } }
+#tower img { display: block; width: 100%; max-width: 392px; margin: 26px auto 0; image-rendering: crisp-edges; image-rendering: pixelated; }
+#tower noscript p { max-width: 392px; margin: 0 auto; padding: 14px 22px 26px; }
+/* While there's paper out, nothing gets in front of whoever it's about. */
+.reading :is(#sound, #foot), .party #foot { visibility: hidden; }
+
+/* ---- the sky, and the words on it ---- */
+#far { position: fixed; left: 0; top: 0; z-index: -2; }
+#near { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; }
+#words { padding: calc(64px + env(safe-area-inset-top, 0px)) 22px 0; max-width: 480px; margin: 0 auto; }
+h1 { font-size: clamp(23px, 7.9vw, 42px); line-height: 1.08; letter-spacing: -.015em; }
+h1 span { display: block; }
+#words p { font-size: 17px; line-height: 1.32; margin-top: 10px; text-wrap: balance; }
+#words .plain { font-size: 14px; line-height: 1.36; color: var(--soft); margin-top: 8px; text-wrap: pretty; }
+
+#sound { position: fixed; z-index: 5; right: 0; top: env(safe-area-inset-top, 0px); height: 48px; padding: 0 12px; font-size: 15px; display: flex; align-items: center; }
+#sound i { background: var(--night); padding: 5px 2px 5px 8px; }
+#sound canvas { width: calc(var(--p) * 10); height: calc(var(--p) * 9); }
+#sound span { background: var(--night); height: calc(var(--p) * 9 + 10px); line-height: calc(var(--p) * 9 + 7px); padding: 0 8px 0 5px; }
+/* Once you're off the top of the page the picture's enough. */
+.away:not(.big) #sound span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.away:not(.big) #sound i { padding-right: 8px; }
+
+/* ---- the building ---- */
+#tower, #basement { position: relative; overflow: clip; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.floor { position: absolute; }
+.floor button { position: absolute; touch-action: pan-y; outline-offset: -2px; scroll-margin: 110px 0 130px; }
+#read-board { position: absolute; }
+#says { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; white-space: nowrap; background: var(--cream); color: var(--ink); font-size: 15px; line-height: 1.2; padding: 4px 9px 6px; }
+#says::after { content: ""; position: absolute; left: 50%; top: 100%; width: calc(var(--p) * 3); height: var(--p); background: var(--cream); box-shadow: 0 var(--p) 0 calc(var(--p) * -1) var(--cream), 0 calc(var(--p) * 1) 0 calc(var(--p) * -1) var(--cream); margin-left: calc(var(--p) * -1.5); }
+.year { position: absolute; font-size: 13px; color: #cbc4ce; white-space: nowrap; pointer-events: none; }
+.door span { position: absolute; left: 50%; top: 84%; transform: translate(-50%, -50%) rotate(-2deg); background: var(--cream); color: var(--ink); font-size: 13px; line-height: 1.15; padding: 2px 7px 4px; white-space: nowrap; }
+
+/* ---- the lobby ---- */
+#lobby { position: relative; background: #0b0c13; }
+#board summary { list-style: none; cursor: pointer; font-size: 15px; line-height: 1.4; color: var(--soft); padding: 12px; text-align: center; }
+#board summary::-webkit-details-marker { display: none; }
+/* It's written on the road, straight under the board on the wall. */
+.up:not(.crowded) #board summary { position: absolute; left: calc(var(--mid) - var(--p) * 82 - 22px); bottom: 100%; height: calc(var(--p) * 25); padding: 6px 22px 0; }
+/* And this is under the front desk, where you'd ask. */
+#out { font-size: 15px; line-height: 1.4; text-align: center; padding: 0 22px 34px; color: var(--soft); }
+.up:not(.crowded) #out { --spare: calc(100% - var(--mid) - var(--p) * 86); padding: 0; }
+.up:not(.crowded) #out a { position: absolute; right: max(0px, var(--spare) - 22px); bottom: 100%; height: calc(var(--p) * 25); padding: 6px clamp(0px, var(--spare), 22px) 0 calc(var(--p) * 4); }
+.felt { max-width: 720px; margin: 0 auto; padding: 10px 22px 40px; }
+.felt h3 { font-size: 15px; color: #e2b765; margin: 26px 0 4px; }
+.felt ul { list-style: none; margin: 0; padding: 0; }
+.felt li { padding: 7px 0 8px; border-top: 1px solid #262733; line-height: 1.28; }
+.felt a { display: block; text-decoration: none; color: var(--soft); font-size: 16px; }
+.felt a b { display: block; font-weight: 500; font-size: 19px; color: var(--cream); }
+.felt a:hover b { text-decoration: underline; text-decoration-thickness: 1px; }
+.felt section p { display: none; font-size: 14px; line-height: 1.3; color: #a29bae; }
+/* Anybody who can open a file gets a board with only names on it, like the one on the wall. */
+.up .felt ul { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+.up .felt li { padding: 0; border: 0; }
+.up .felt a { padding: 8px 0; }
+.up .felt a b { font-size: 16px; line-height: 1.25; }
+.up .felt a > span { display: none; }
+.up .felt section p { display: block; }
+.shut { display: block; column-span: all; padding: 14px 0; margin-top: 18px; font-size: 16px; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+
+/* ---- the tin and the small print ---- */
+#cash { background: var(--earth); overflow: clip; }
+#cash > :not(canvas), #print > * { max-width: 620px; margin-left: auto; margin-right: auto; }
+#cash > :not(canvas) { max-width: 664px; }
+#cash h2, #print h2 { font-size: 30px; line-height: 1.1; letter-spacing: -.01em; }
+#cash h2 { padding: 34px 22px 0; }
+#tin-says { padding: 8px 22px 18px; }
+#tin-says p { font-size: 19px; line-height: 1.32; margin-top: 8px; text-wrap: balance; }
+#tin-says p:not(:first-child) { font-size: 16px; color: var(--soft); }
+#tin { touch-action: pan-y; cursor: grab; }
+#tin:active { cursor: grabbing; }
+#print { background: var(--earth); box-shadow: 0 2px var(--earth); padding: 34px 22px calc(150px + env(safe-area-inset-bottom)); }
+#print p { font-size: 21px; line-height: 1.34; margin-top: 16px; text-wrap: pretty; }
+
+/* ---- the line at the foot ---- */
+#foot { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; padding: 0 8px; }
+/* One panel, as wide as its longest line. The script works out how wide that is. */
+#caption { max-width: 620px; background: #07080f; padding: 7px 12px 8px; font-size: 17px; line-height: 1.28; text-align: center; text-wrap: balance; }
+#caption .till { margin-top: 3px; font-size: clamp(14px, 3.85vw, 15px); line-height: 1.3; color: var(--soft); }
+.till small { font-size: .85em; color: #a29bae; white-space: nowrap; }
+.till :empty { display: none; }
+#caption.quiet { font-size: 15px; color: var(--soft); }
+.deep #caption.quiet { visibility: hidden; }
+/* Fingers go through both of these to the building, and the script knows a tap when it sees one. */
+#go, #open { pointer-events: none; }
+#go u { color: #ffe48a; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+#open { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; color: #ffe48a; margin-left: 3px; }
+@media (hover: hover) and (pointer: fine) { #open { pointer-events: auto; } }
+
+/* ---- somebody's file ---- */
+#file { --strip: calc(var(--p) * 55); position: fixed; inset: auto 0 0; width: 100%; max-width: 640px; height: calc(100vh - var(--strip)); height: calc(100dvh - var(--strip)); max-height: none; margin: 0 auto; padding: 0; border: 0; overflow: hidden auto; overscroll-behavior: contain; background: var(--paper); color: var(--ink); color-scheme: light; container-type: inline-size; }
+#file::backdrop { background: transparent; }
+.paper { padding: 22px 22px calc(34px + env(safe-area-inset-bottom)); }
+.paper :focus-visible { outline-color: #2f5fc4; }
+.paper h2:focus { outline: none; }
+.paper { position: relative; }
+.back { align-self: flex-end; margin: -14px -12px auto 0; padding: 12px; white-space: nowrap; font-size: 16px; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+.top { display: flex; flex-wrap: wrap; gap: 0 16px; }
+/* The way out's over the name, however long that is. If a word won't fit next to the photo, they both go underneath. */
+.top > div { display: flex; flex-direction: column; width: min-content; min-width: 0; max-width: 100%; flex-grow: 1; }
+.shot { position: relative; flex: none; align-self: flex-start; width: 156px; height: 156px; background: #ddd2b4; }
+/* A photo of them at their desk, with a border. It's 34 dots across, and each one's four pixels. */
+.snap { padding: 10px; background: #fbf7ec; }
+.shot > :first-child { width: 100%; height: 100%; object-fit: contain; display: block; }
+.clip { position: absolute; left: 14px; top: -22px; }
+.paper h2 { margin-top: 12px; font-size: 31px; line-height: 1.02; letter-spacing: -.015em; overflow-wrap: break-word; }
+.means { font-size: 18px; line-height: 1.2; margin-top: 5px; }
+.ticker { font-size: 15px; color: var(--faint); margin-top: 5px; overflow-wrap: break-word; }
+.joke { font-size: 20px; line-height: 1.3; margin: 16px 0 4px; text-wrap: pretty; }
+.row { display: grid; grid-template-columns: 82px 1fr; gap: 0 10px; border-top: 1px solid #bfb394; padding: 9px 0 10px; }
+dt { font-size: 14px; line-height: 1.5; color: var(--faint); }
+dd { font: 16px/1.42 var(--type); min-width: 0; }
+dd p { font: inherit; text-wrap: pretty; }
+dd canvas { margin: 10px 0 8px; }
+.read { font-size: 14px; color: #57503f; }
+.red { color: var(--red); }
+dd p.red { margin-top: 8px; }
+.whole { white-space: nowrap; }
+.address { overflow-wrap: anywhere; font-size: 15px; }
+.copy { font: 500 15px/1 Jost, sans-serif; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; padding: 12px 12px 8px 0; display: block; }
+.promise { border-top: 1px solid #bfb394; font-size: 19px; line-height: 1.3; padding: 14px 0 6px; }
+.ways { display: flex; flex-wrap: wrap; gap: 0 26px; font-size: 17px; }
+.ways > * { padding: 11px 0; text-align: left; }
+.send { margin-bottom: 6px; }
+.link { text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+.did { color: var(--faint); }
+/* On a narrow sheet the photo's smaller, and then so is the name, so the longest one there is still fits next to it whole. */
+@container (max-width: 379px) { .shot { width: 124px; height: 124px; } .snap { padding: 11px; } }
+@container (max-width: 352px) { .paper h2 { font-size: 25px; } }
+
+@media (min-width: 600px) {
+  #words { max-width: calc(var(--p) * 184); padding-left: 0; padding-right: 0; }
+  h1 { font-size: 46px; }
+  #words p { font-size: 20px; }
+  #words .plain { font-size: 16px; }
+  .felt { columns: 2; column-gap: 36px; }
+  .felt section { break-inside: avoid; }
+  .felt h3 { margin-top: 0; padding-top: 22px; }
+}
+
+/* ---- the words beside the building ---- */
+.beside #near { position: fixed; }
+.beside #words { position: absolute; left: 0; top: 0; z-index: 1; max-width: none; margin: 0; }
+.beside main { padding-top: calc(var(--p) * 26); }
+.beside #file { height: 100vh; height: 100dvh; margin: 0; }
+
+/* A phone on its side, or a small window. The building's over on the right. */
+.side { --room: calc(100vw - var(--p) * 184 - 16px - env(safe-area-inset-right, 0px)); }
+.side #words { width: calc(var(--room) - 20px); margin-right: calc(16px + env(safe-area-inset-right, 0px)); padding: calc(var(--p) * 14 + 33px) 0 0 max(22px, env(safe-area-inset-left, 0px)); }
+.side h1 { font-size: clamp(21px, 3.35vw, 40px); }
+.side #words p { font-size: clamp(14px, 1.8vw, 19px); }
+.side #words .plain { font-size: clamp(13px, 1.5vw, 16px); }
+.side #foot { right: auto; width: var(--room); justify-content: flex-start; padding-left: max(13px, env(safe-area-inset-left, 0px)); }
+.side #caption { text-align: left; }
+.side #file { inset: 0 auto 0 0; width: calc(var(--room) - 8px); min-width: 330px; max-width: 480px; }
+.side .shot { width: 124px; height: 124px; }
+.side .snap { padding: 11px; }
+.side .paper { padding-left: max(22px, env(safe-area-inset-left, 0px)); }
+
+/* A wide screen, with sky on both sides. */
+.big #words { width: calc(50vw - var(--p) * 92 - 24px); padding: 9vh 0 0 clamp(28px, 4vw, 90px); }
+.big h1 { font-size: clamp(34px, 3.3vw, 64px); text-wrap: balance; }
+.big #words p { font-size: clamp(18px, 1.45vw, 26px); text-wrap: balance; }
+.big #words .plain { font-size: clamp(15px, 1.05vw, 19px); }
+.big #caption { max-width: 700px; font-size: 21px; padding: 9px 16px 10px; }
+.big :is(#caption.quiet, #caption .till) { font-size: 17px; }
+.big #file { inset: 0 0 0 auto; width: min(480px, calc(50vw - var(--p) * 92 - 8px)); min-width: 330px; }
+
+/* ---- across the street ---- */
+/* With every light on, the building steps back until all of it's in sight, and whatever isn't the building or the sky makes way. */
+#tower { transform-origin: 50% 0; transition: transform .9s cubic-bezier(.6, 0, .2, 1), clip-path .9s cubic-bezier(.6, 0, .2, 1); }
+#words, #sound, #lobby, #basement, #cash, #print, #foot { transition: opacity .3s .45s; }
+.stepped :is(#words, #lobby, #basement, #cash, #print), .clean :is(#sound, #foot) { opacity: 0; transition-delay: 0s; }
+.stepped #near { position: fixed; }
+.stepped.away:not(.beside) #near { animation: dusk .7s .2s both; }
+.coming.away:not(.beside) #near { position: fixed; opacity: 0; transition: opacity .3s; }
+@keyframes dusk { from { opacity: 0; } }
+/* The rest of the block fades out at either end, or it'd look cut off. */
+:is(.stepped, .coming).beside #tower { --from: calc(var(--mid) - var(--p) * 100); --to: calc(var(--mid) + var(--p) * 100); -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--from), #000 var(--to), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--from), #000 var(--to), transparent); }
+.stepped .floor button { outline: none; }
+#glass { position: fixed; inset: 0; z-index: 6; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* Whoever wants it quiet can still have it quiet. */
+.stepped:not(.clean) #sound { z-index: 7; }
+.party #says { visibility: hidden; }
+body > #says { position: fixed; z-index: 3; }
+
+/* It's an outline because a border would take up room, and these are only just as wide as their words. */
+@media (forced-colors: active) { #caption, #says, .door span { outline: 1px solid; } }
