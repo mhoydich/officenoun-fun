@@ -3,7 +3,7 @@ import { sheet } from './js/paint.js'
 import { LOBBY, ROOF, SLAB, WIDE, basement, tower } from './js/plan.js'
 import { roof, shell, sign } from './js/tower.js'
 import { BOARD, CLOCK, OWLDESK, block, counter, earth, hands, lobby, pavement, storage } from './js/street.js'
-import { beatAt, cell, change, dance, landing, level, lit, makeScene, setOff } from './js/scene.js'
+import { beatAt, cell, change, dance, lands, level, lit, makeScene, setOff, sunk } from './js/scene.js'
 import * as steps from './js/dance.js'
 import { makeSky } from './js/sky.js'
 import { makeAcross } from './js/across.js'
@@ -11,7 +11,7 @@ import { makeCaption } from './js/caption.js'
 import { between, setOffFrom, wasTap, windowAt } from './js/finger.js'
 import { makeGuard } from './js/guard.js'
 import { inside, tidy, together } from './js/money.js'
-import { keepStill, swing } from './js/lights.js'
+import { COOL, keepStill, steady, swing } from './js/lights.js'
 import { SCORE, ready } from './js/sound.js'
 import { makeEars } from './js/ears.js'
 import { makeFile } from './js/file.js'
@@ -149,8 +149,13 @@ const about = c => ({ text: subtitle(c.person), get till() { return onDesk(c.per
 
 function put(c, on, now = performance.now(), wait = 0) {
   if (c.on === on) return false
+  const nap = dozing(c, now)
   c.on = on
-  if (on) { c.since = now + wait; c.blink = now + wait + 330 + c.own * 420 } else c.off = now
+  if (on) {
+    c.since = now + wait; c.caught = -1e9; c.blink = c.since + 330 + c.own * 420
+    // Somebody who's asleep is caught, as soon as the light's on to stay and we've had time to see them.
+    if (nap > 1) { c.lid = nap; c.caught = c.since + Math.max(BEAT, steady(c.room.kind, c.own)); c.blink = c.caught + STARTLED }
+  } else c.off = c.near = now
   named(c); wake()
   return true
 }
@@ -161,7 +166,7 @@ function pass(c, order = 0) {
   if (c !== guest) guest = null
   if (fresh && c !== guest && c.row === cellar) { chasing = true; climb() }
   if (fresh) {
-    ears.light(c, true, wait); ears.note(c, false, wait); ears.coins(c, landing, wait)
+    ears.light(c, true, wait); ears.note(c, false, wait); ears.coins(c, lands(c), wait)
     if (navigator.vibrate && navigator.userActivation?.hasBeenActive && !still.matches) navigator.vibrate(4)
     const words = guard.noticed(c, Date.now())
     if (words) speak(words, c.row)
@@ -464,20 +469,32 @@ function follow() {
 
 // ---------------------------------------------------------------- eyes
 
+const BEAT = 80, JUMP = 90, STARTLED = 640, BUSY = 2600
+// How far somebody's nodded off. With less motion they're simply awake, and so is anybody you've been sent to.
+const dozing = (c, now) => c.on || c === guest || still.matches ? 0 : sunk(c, now - c.near)
+// Where somebody's looking, and how far their eyes have shut, in rows. Says whether they're in the middle of a blink.
 function eyes(c, now) {
-  const beat = beatAt(now)
-  if (beat >= 0) { c.lid = steps.lids(beat); c.gx = steps.eyes(beat); c.gy = 0; return }
-  if (now - gaze.at < 1500 + c.own * 1500) {
-    const dx = gaze.x - (bx + c.x + c.room.nx + 16.5), dy = gaze.y - (c.row.wing.top / p + c.row.y + c.room.ny + 14)
-    c.gx = dx < -9 ? 0 : dx > 9 ? 2 : 1; c.gy = dy < -15 ? -1 : dy > 17 ? 1 : 0
-  } else {
+  const beat = beatAt(now), caught = now - c.caught, ago = now - gaze.at
+  const dx = gaze.x - (bx + c.x + c.room.nx + 16.5), dy = gaze.y - (c.row.wing.top / p + c.row.y + c.room.ny + 14)
+  c.up = 0; c.wide = false
+  if (beat >= 0) { c.lid = steps.lids(beat) * 2; c.gx = steps.eyes(beat); c.gy = 0; return c.lid > 0 }
+  // Nobody nods off with a finger near, but once they've gone it takes a light to wake them.
+  if (ago < 300 && Math.hypot(dx, dy) < 56 && dozing(c, now) < 4) c.near = now
+  if (caught >= 0) c.lid = dozing(c, now)
+  if (c.lid && (caught < 0 || !c.on)) { c.gx = c.gy = 1; return false }
+  if (caught < STARTLED || ago < 1500 + c.own * 1500) { c.gx = dx < -9 ? 0 : dx > 9 ? 2 : 1; c.gy = dy < -15 ? -1 : dy > 17 ? 1 : 0 }
+  else {
     // Back to work, which is mostly looking down.
     const turn = Math.floor((now + c.own * 9000) / (2100 + c.own * 2600)), h = Math.imul(turn ^ Math.floor(c.own * 1e6), 0x9e3779b1) >>> 0
     c.gx = [2, 1, 2, 0, 2, 1][h % 6]; c.gy = h % 11 < 6 ? 1 : 0
   }
+  if (caught < STARTLED) { c.wide = true; if (caught < JUMP) c.up = 1; if (ago > 3000) { c.gx = 1; c.gy = 0 } return false }
+  // Nobody's ever worked as hard as somebody who's just been caught.
+  if (caught < BUSY) { c.gx = Math.floor(caught / 330) % 3; c.gy = 1 }
   const t = now - c.blink
-  if (t > 135) { c.blink = now + ((c.own * 1e4 + now) % 100 < 14 ? 160 : 1900 + (now * 7.31 + c.own * 5e4) % 5200); c.lid = 0 }
-  else c.lid = t < 0 ? 0 : t < 34 || t > 98 ? 1 : 2
+  if (t > 135) { c.blink = now + ((c.own * 1e4 + now) % 100 < 14 ? 160 : 1900 + (now * 7.31 + c.own * 5e4) % 5200); return false }
+  c.lid = t < 0 ? 0 : t < 34 || t > 98 ? 2 : 4
+  return c.lid > 0
 }
 
 // ---------------------------------------------------------------- pictures
@@ -497,12 +514,11 @@ function frame(now) {
     const o = owlOn(row), shaking = row === cellar && now - rattled < 420
     let key = o ? o.key : 0
     for (const c of row.list) {
-      eyes(c, now)
-      const ms = now - c.since, end = c.coins ? landing(c.coins.pieces.length) + 220 : 0
-      if ((c.on && ms < Math.max(760, end)) || (!c.on && now - c.off < 200) || now - c.ping < 330) busy = true
-      if (c.lid) blinking = true
-      const looks = c.gx * 16 + (c.gy + 1) * 4 + c.lid, swings = c.on && c.room.kind === 'bulb' ? swing(ms) : 0, lands = c.on && ms < end ? Math.floor(now) : 0
-      key = (Math.imul(key, 31) + Math.round(level(c, now) * 60) * 64 + looks + swings * 4096 + lands * 65536) | 0
+      if (eyes(c, now)) blinking = true
+      const ms = now - c.since, end = c.coins ? lands(c)(c.coins.pieces.length) + 220 : 0
+      if ((c.on && ms < Math.max(760, end)) || (!c.on && now - c.off < COOL + 30) || now - c.ping < 330) busy = true
+      const looks = ((c.gx * 3 + c.gy + 1) * 5 + c.lid) * 4 + c.wide * 2 + c.up, swings = c.on && c.room.kind === 'bulb' ? swing(ms) : 0, falls = c.on && ms < end ? Math.floor(now) : 0
+      key = (Math.imul(Math.imul(key, 31) + looks, 31) + Math.round(level(c, now) * 60) + swings * 4096 + falls * 65536) | 0
     }
     if (o) walking = true
     if (shaking) { key = now; busy = true }
@@ -583,6 +599,7 @@ if ('IntersectionObserver' in window) new IntersectionObserver((list, me) => { i
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) $('with').textContent = 'mouse'
 $('board').open = false
 keepStill(still.matches); still.addEventListener?.('change', () => { keepStill(still.matches); wake() })
+for (const c of cells) c.near = performance.now()
 rove(Date.now()); lay(); caption.idle(); setInterval(() => caption.idle(), 1000)
 addEventListener('scroll', () => { if (!across.moved()) climb() }, { passive: true })
 if ('ResizeObserver' in window) { const moved = new ResizeObserver(() => { if (across.busy) return; tops(); climb(); requestAnimationFrame(() => { road(); caption.fit() }) }); moved.observe($('words')); moved.observe($('lobby')) }
@@ -598,7 +615,7 @@ later(nudge, 5000)
 await count()
 
 // While nobody's doing anything, get the pictures and the sounds ready, a little at a time.
-const jobs = cells.map(c => () => lit(c)), sounds = ready()
+const jobs = [...cells.map(c => () => lit(c)), ...cells.filter(c => c.nod !== null).map(c => () => lit(c, 0, 1))], sounds = ready()
 function potter() {
   const until = performance.now() + 5
   while (performance.now() < until) { if (jobs.length) jobs.shift()(); else if (sounds.next().done) return }

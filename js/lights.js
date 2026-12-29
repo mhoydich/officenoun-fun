@@ -6,14 +6,18 @@ import { clamp } from './paint.js'
 const ease = t => 1 - (1 - clamp(t)) ** 3
 const settle = (ms, over, by) => ms < 40 ? 0.86 + ms / 40 * (over - 0.86) : over + (1 - over) * ease((ms - 40) / by)
 
+const LAMP = 330            // how long the lamp waits after the laptop
+const third = own => own > 0.7 ? 340 : own > 0.4 ? 235 : 290   // when a tube catches for good, at its own pace
+const pace = own => 0.8 + own * 0.6
+
 // ms since the switch, and a number from 0 to 1 that's this window's own.
 const RISE = {
   tubes(ms, own) {
-    const t = ms / (0.8 + own * 0.6)
+    const t = ms / pace(own)
     if (t < 55) return 0.94
     if (t < 112) return 0.1
     if (t < 150) return 0.8
-    if (t < (own > 0.7 ? 340 : own > 0.4 ? 235 : 290)) return 0.16
+    if (t < third(own)) return 0.16
     return 1 + 0.12 * (1 - ease((t - 235) / 260))
   },
   // Twice, like a message arriving.
@@ -25,15 +29,19 @@ const RISE = {
   bulb: ms => ms < 60 ? 0.8 + ms / 60 * 0.45 : ms < 150 ? 1.25 - (ms - 60) / 90 * 0.38 : 1 - 0.13 * (1 - ease((ms - 150) / 200)),
   fridge: ms => ms < 90 ? 0.7 + ms / 90 * 0.4 : 1 + 0.1 * (1 - ease((ms - 90) / 220)),
   // The laptop first, then the lamp.
-  laptop: ms => ms < 330 ? 0 : settle(ms - 330, 1.1, 240),
+  laptop: ms => ms < LAMP ? 0 : settle(ms - LAMP, 1.1, 240),
 }
 // Some people have asked their phone to keep still. Then a light just comes on.
 let calm = false
 export const keepStill = yes => { calm = yes }
 export const rise = (kind, ms, own) => ms < 0 ? 0 : calm ? clamp(0.6 + ms / 150) : (RISE[kind] || (m => settle(m, 1.16, 240)))(ms, own)
+// How long that is after the switch, before the light's on to stay.
+export const steady = (kind, own) => calm ? 0 : kind === 'laptop' ? LAMP : kind === 'dome' ? 116 : kind === 'tubes' ? third(own) * pace(own) : 0
 // What a laptop does to a face, before and after.
 export const screen = ms => ms < 0 || calm ? 0 : clamp(0.8 + ms / 120)
-export const fall = (kind, ms) => ms < 0 ? 1 : kind === 'tubes' ? (ms < 24 ? 0.5 : 0) : clamp(1 - ms / 170) ** 2.2
+// Going off, a wire takes a moment to cool, and it's redder while it does.
+export const COOL = 240
+export const fall = (kind, ms) => ms < 0 ? 1 : kind === 'tubes' ? (ms < 24 ? 0.5 : 0) : clamp(1 - ms / COOL) ** 1.8
 
 // The light on thirteen has never been right. It dips, never more than about twice a second, and some minutes are worse than others.
 export function unwell(now) {

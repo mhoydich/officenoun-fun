@@ -130,7 +130,7 @@ export function spill(floor, w, tall, slab) {
       let a = 0
       if (y >= tall) a = [0.7, 0.5, 0.27, 0.16, 0.07][y - tall] * fade
       else if (y < 0) a = [0.07, 0.12, 0.2, 0.34, 0.5][y + slab] * fade
-      else if (out) a = [0, 0.4, 0.26, 0.1][out] || 0
+      else if (out) a = [0, 0.2, 0.13, 0.05][out] || 0
       return a ? [...c, a] : null
     }))
   }
