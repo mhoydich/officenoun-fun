@@ -51,11 +51,11 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
 
   function sheet(p) {
     const v = money()?.coins?.[p.id], status = el('span', { class: 'did', role: 'status' }), [before, after] = beside(p.id)
-    const shot = el('figure', { class: 'shot' }, drawn(p), paperclip())
+    const shot = el('figure', { class: 'shot snap' }, drawn(p), paperclip())
     if (p.picture) {
       const img = new Image()
       img.alt = `the picture on the ${spoken(p)} coin`; img.decoding = 'async'
-      img.onload = () => { if (shot.isConnected) shot.firstChild.replaceWith(img) }
+      img.onload = () => { if (shot.isConnected) { shot.classList.remove('snap'); shot.firstChild.replaceWith(img) } }
       img.src = p.picture
     }
     const copy = el('button', { type: 'button', class: 'copy' }, 'copy it')
@@ -68,6 +68,7 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
         try { await navigator.share({ title: `${spoken(p)}, office noun`, text: p.line, url }); status.textContent = 'sent from your phone.' } catch (e) { if (e.name !== 'AbortError') status.textContent = await toClipboard(url) ? 'the link\'s copied. paste it to somebody.' : url }
       } else status.textContent = await toClipboard(url) ? "the link's copied. paste it to somebody." : url
     })
+    const chain = p.chainLink.replace(/\/tokens\/0$/, '') // on Tezos, the page about the whole contract
     const step = (word, q) => { if (!q) return null; const b = el('button', { type: 'button', class: 'link' }, `${word}: `, el('span', q.lang ? { lang: q.lang } : {}, q.name)); b.addEventListener('click', () => go(q.id)); return b }
     const back = el('button', { type: 'button', class: 'back' }, 'put it back')
     back.addEventListener('click', shut)
@@ -88,8 +89,8 @@ export function makeFile({ dialog, drawn, floorOf, beside, money, ears, still, g
         v?.last && typed('last in', day(Date.parse(v.last))),
         p.note && typed('note', el('span', { class: 'red' }, p.note + '.')),
         typed('address', address, SAME[p.id] && el('p', { class: 'red' }, SAME[p.id]), copy)),
-      el('p', { class: 'promise' }, p.kind === 'old' ? 'we made this coin, and it promises nothing.' : 'we made this coin, we hold some, and it promises nothing.'),
-      el('p', { class: 'ways' }, p.pump && el('a', { href: p.pump, target: '_blank', rel: 'noopener noreferrer' }, 'its page on pump.fun'), el('a', { href: p.chainLink, target: '_blank', rel: 'noopener noreferrer' }, 'see it on the chain')),
+      el('p', { class: 'promise' }, 'we made this coin, we hold some, and it promises nothing.'),
+      el('p', { class: 'ways' }, p.pump && el('a', { href: p.pump, target: '_blank', rel: 'noopener noreferrer' }, 'its page on pump.fun'), el('a', { href: chain, target: '_blank', rel: 'noopener noreferrer' }, 'see it on the chain')),
       el('p', { class: 'ways' }, step('before', before), step('after', after)),
       el('p', { class: 'ways' }, send, status))
   }
