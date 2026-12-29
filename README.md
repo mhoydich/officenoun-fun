@@ -66,6 +66,8 @@ Everybody is put together from a head, a pair of glasses, a body and something o
 
 OFFICENOUN's own picture was drawn again from its parts, because the original on the coin is a small JPEG with smudges.
 
+`share.png`, which people see when somebody sends them the link, and `lights.png`, for browsers with scripts turned off, are pictures of the page itself. If the building changes, take them both again, and change the date in the words under `lights.png` in `index.html`.
+
 ## How it goes up
 
 `.github/workflows/lights.yml` puts the site up after every push to `main`, about every half hour, and whenever somebody presses the button. When GitHub's busy it's late, or leaves one out. It fetches the numbers that are up there now, tries to read newer ones, runs the tests, and publishes everything but the workshop to GitHub Pages. If a reading fails, a push still goes up, with the last good numbers and the time they were read.
