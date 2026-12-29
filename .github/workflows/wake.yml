@@ -1,0 +1,27 @@
+# When GitHub switches a workflow off for being quiet, it switches off all of it, so a push wouldn't put
+# the site up either. This one has no timer, so it never gets switched off. It wakes the other one up.
+name: wake
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Wake lights.yml if it's asleep
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/lights.yml" --jq .state)
+          echo "lights.yml is $state"
+          if [ "$state" = disabled_inactivity ]; then
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/lights.yml/enable"
+            gh workflow run lights.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi
