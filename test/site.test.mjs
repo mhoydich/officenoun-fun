@@ -33,6 +33,7 @@ const words = [
   ...Object.entries(scripts).flatMap(([f, s]) => inScript(s).filter(w => /\S\s+\S/.test(w)).map(w => [f, w])),
   ...Object.entries(styles).flatMap(([f, s]) => inStyle(s).map(w => [f, w])),
   ...[...list.floors.map(f => f.name), ...staff.map(c => c.note).filter(Boolean)].map(w => ['data/staff.json', w]),
+  ...open('llms.txt').split('\n').filter(Boolean).map(w => ['llms.txt', w]),
 ].map(([f, w]) => [f, own.reduce((left, mine) => left.replaceAll(mine, ' '), w)])
 
 test('the workshop stays home', () => {
@@ -63,6 +64,7 @@ test('nor in a name or a line, but for the few we know about', () => {
 test('nobody shouts, on the page or in its scripts', () => {
   assert.deepEqual(words.map(([f, w]) => [f, f === ELSEWHERE ? w.replaceAll('↗', '') : w]).filter(([, w]) => /[a-z]!|[\u2013\u2014]|\p{Extended_Pictographic}/iu.test(w)), [])
   for (const [f, p] of Object.entries(pages)) if (f !== ELSEWHERE) assert.deepEqual(p.words.filter(w => /[A-Z]/.test(w)), [], f)
+  assert.doesNotMatch(open('llms.txt'), /[A-Z]/)
 })
 
 // Some coins are in storage, and we don't say which. That goes for this file too, so the list isn't here.
@@ -246,6 +248,18 @@ test('no pictures talk about places other than ours when the page is shared', ()
   }
 })
 
+test('whoever reads the web by themselves gets a list of the pages, and the same story as everybody else', () => {
+  assert.ok(open('robots.txt').includes(`Sitemap: ${HOME}sitemap.xml`))
+  assert.deepEqual([...open('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]).sort(), Object.keys(pages).filter(f => f !== '404.html').map(address).sort())
+  const text = open('llms.txt'), old = staff.filter(c => c.kind === 'old').length
+  for (const said of ["we've made a hundred coins since 2019, that we can find", `${list.shown} of them have a window here`, 'we made every coin in here', 'some of the trades are ours', 'they promise nothing', 'you could lose everything you put in', 'none of this is advice']) assert.ok(text.includes(said), said)
+  assert.deepEqual([old, staff.length - old], [13, 67]) // what it says about the oldest ones
+  for (const [, to] of text.matchAll(/\]\((.*?)\)/g)) if (to.startsWith(HOME)) assert.ok(files.includes(to.slice(HOME.length).replace(/^$|\/$/, '$&index.html')), to)
+  assert.doesNotMatch(text, /storage/)
+  assert.ok(text.includes('47 of the 67') && text.includes('the other thirteen'))
+  for (const f of ['index.html', ELSEWHERE]) assert.ok(pages[f].tags.some(t => t.rel === 'describedby' && t.href === (f === ELSEWHERE ? '../' : '') + 'llms.txt'))
+})
+
 // ---------------------------------------------------------------- wherever it's put
 
 test('a wrong address finds its way home, whatever folder the site is in', async () => {
@@ -308,7 +322,7 @@ test('no wallets, no mail and no names with an @ on the site', () => {
 
 test('light enough for a phone', () => {
   // Everything that's fetched before anybody opens a file. Fonts aren't counted.
-  const first = files.filter(f => !/^(fonts|art\/files|links)\/|^(404\.html|share\.png|robots\.txt)$/.test(f))
+  const first = files.filter(f => !/^(fonts|art\/files|links)\/|^(404\.html|share\.png|robots\.txt|sitemap\.xml|llms\.txt)$/.test(f))
   const weight = first.reduce((sum, f) => sum + statSync(join(ROOT, f)).size, 0)
   assert.ok(weight < 350000, `${Math.round(weight / 1000)} kB`)
 })

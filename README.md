@@ -22,6 +22,7 @@ Then open http://localhost:8000. Opening `index.html` straight off the disk won'
 | --- | --- |
 | `index.html`, `building.css`, `building.js`, `js/` | the page |
 | `404.html` | the floor we don't have, all in one file |
+| `robots.txt`, `sitemap.xml`, `llms.txt` | for search engines, and for ais that would sooner read than look |
 | `links/` | everywhere else we are. It's older than the building and has a look of its own, and we've kept it that way |
 | `data/staff.json` | who's in the building, and a line about each of them |
 | `data/now.json` | the numbers, read again about every half hour |
